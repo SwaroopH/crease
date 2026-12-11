@@ -1,0 +1,21 @@
+{
+  "name": "crease-nets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "three": "~0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "~0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

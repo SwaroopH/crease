@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b211d" />
+    <title>Crease — Practice Nets</title>
+  </head>
+  <body>
+    <canvas id="view" aria-label="3D cricket practice lane"></canvas>
+    <main>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 60 42" width="57" height="40" fill="currentColor" aria-hidden="true">
+            <path d="M3 15h23v4H0zm6-7h24v4H6zm-1 14h18v4H5zm1 7h16v4H6z" />
+            <circle cx="38" cy="21" r="19" />
+            <path d="M24 7q1 19 26 29M28 4q2 19 26 29" fill="none" stroke="#17321e" stroke-width="2" /></svg
+          >CREASE
+        </div>
+        <span class="mode">Practice Nets</span>
+        <nav>
+          <button id="help" title="How to play" aria-label="How to play">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM9.3 9a2.7 2.7 0 1 1 4 2.4c-1 .6-1.3 1-1.3 2.1M12 17h.01"
+              />
+            </svg>
+          </button>
+          <button id="sound" title="Mute" aria-label="Mute">
+            <svg viewBox="0 0 24 24">
+              <path d="M11 4 5 9H2v6h3l6 5Z" />
+              <path class="on" d="M15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14" />
+              <path class="off" d="M16 9l6 6m0-6-6 6" />
+            </svg>
+          </button>
+          <button id="expand" title="Fullscreen" aria-label="Fullscreen">
+            <svg viewBox="0 0 24 24">
+              <path class="on" d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" />
+              <path class="off" d="M4 9h5V4m6 0v5h5m0 6h-5V15M9 20v-5H4" />
+            </svg>
+          </button>
+        </nav>
+      </header>
+      <section id="settings">
+        <div class="row">
+          <h2>
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"
+              /></svg
+            >Delivery
+          </h2>
+          <button id="shuffle" title="Randomize delivery">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M3 6h2c6 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1.2 4.5-3M14 9c1.6-2.1 2.4-3 4-3h3m-3-3 3 3-3 3"
+              /></svg
+            >Random
+          </button>
+        </div>
+        <div class="row">
+          <label for="speed">Speed</label><strong><output id="value"></output> km/h</strong>
+        </div>
+        <input type="range" id="speed" min="60" max="150" step="5" />
+        <div class="selects">
+          <label>Line<select id="line"></select></label>
+          <label>Length<select id="length"></select></label>
+        </div>
+        <label class="row marker">Bounce marker<input id="marker" type="checkbox" checked /></label>
+      </section>
+      <button id="adjust">Delivery</button>
+      <div id="feet" aria-label="Footwork"><span></span></div>
+      <div id="aim" aria-label="Shot direction">
+        <svg viewBox="0 0 120 120" id="field" aria-hidden="true">
+          <g fill="none" stroke="white">
+            <circle cx="60" cy="60" r="58" stroke-opacity=".6" />
+            <circle cx="60" cy="60" r="38" stroke-opacity=".5" stroke-dasharray="3 4" />
+            <path d="M2 60H118M60 2V118M19 19L101 101M19 101L101 19" stroke-opacity=".24" />
+            <rect x="55" y="51" width="10" height="25" fill="white" fill-opacity=".15" stroke-opacity=".5" />
+          </g>
+          <g id="needle" fill="currentColor">
+            <path d="M60 60L44 9Q60 4 76 9Z" fill-opacity=".24" />
+            <path d="M60 60V16" stroke="currentColor" stroke-width="2.5" />
+            <path d="M60 5L54 18H66Z" />
+            <circle cx="60" cy="60" r="4" />
+          </g>
+        </svg>
+        <div id="direction">Straight</div>
+      </div>
+      <div id="center">
+        <div id="report" role="status"><b id="quality"></b><span id="feedback"></span></div>
+        <div class="actions">
+          <button id="repeat">
+            <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6" /></svg>Repeat ball
+          </button>
+          <button id="bowl">
+            <svg viewBox="0 0 18 20">
+              <path
+                fill="currentColor"
+                stroke="none"
+                d="M2 3Q2 0 5 2L16 9Q18 10 16 12L5 18Q2 20 2 17Z"
+              /></svg
+            ><span id="action">Bowl ball</span><kbd>Space</kbd>
+          </button>
+        </div>
+        <div id="legend">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Footwork</span>
+          <span
+            ><svg viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0ZM12 6v4" /></svg>Aim</span
+          >
+          <span
+            ><svg viewBox="0 0 24 24"><path d="M4 3l16 9-7 1 4 7-3 1-4-7-4 5z" /></svg>Click to swing</span
+          >
+        </div>
+      </div>
+      <div id="live"><b id="pace"></b><span id="call"></span></div>
+      <dialog aria-labelledby="guide">
+        <button id="close" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></svg>
+        </button>
+        <h2 id="guide">How to play</h2>
+        <p>
+          Start with a good length on middle. Keep your feet still, aim straight and swing just after the
+          bounce at 90 km/h.
+        </p>
+        <h3>1. Move your feet</h3>
+        <p>
+          Hold W for a full ball, S for a short one. A and D move across the crease. On touch, hold the left
+          pad in the same directions.
+        </p>
+        <h3>2. Pick your shot</h3>
+        <p>
+          Move your mouse left for cover or right for leg side. On touch, drag the right dial to aim. The
+          arrow shows your intended direction.
+        </p>
+        <h3>3. Time your swing</h3>
+        <p>
+          Click the pitch or lift your aiming thumb slightly before the ball arrives. You get one swing.
+          Repeat a ball to improve your timing, or choose Random to change the delivery.
+        </p>
+        <button id="done">Got it</button>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
