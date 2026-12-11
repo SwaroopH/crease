@@ -242,30 +242,42 @@ export function batter(scene: T.Object3D, ghost = false) {
     const { x, step } = p
     const swing = clamp(p.elapsedSwing / BAT_DELAY, 0, 1)
     const follow = clamp((p.elapsedSwing - BAT_DELAY) / 0.23, 0, 1)
-    const height = 0.873 - 0.068 * step + 0.008 * Math.sin(3 * idle)
+    const sweeping = p.shot === 'Sweep' || p.shot === 'Reverse sweep'
+    const scoop = p.shot === 'Scoop' || p.shot === 'Ramp'
+    const crossBat = sweeping || p.shot === 'Pull' || p.shot === 'Cut' || p.shot === 'Late cut'
+    const crouch = swing * (sweeping ? 0.22 : scoop ? 0.14 : 0)
+    const height = 0.873 - 0.068 * step + 0.008 * Math.sin(3 * idle) - crouch
     body.position.set(x + 0.169, height, 0.968 + 0.26 * step)
-    body.rotation.set(0.22, -0.34 + follow * 0.88, 0.14)
+    body.rotation.set(0.22 + crouch, -0.34 + follow * (crossBat ? Math.sin(p.aim) * 1.1 : 0.88), 0.14)
     for (const [i, s] of [-1, 1].entries()) {
       const z = 0.96 - s * 0.178 + (s < 0 ? Math.max(0, step) : Math.min(0, step)) * 0.4
       legs[i](
         v(x + 0.17 + s * 0.082, height, body.position.z),
-        v(x + 0.16 + s * 0.155, 0.5, z + 0.087),
+        v(x + 0.16 + s * 0.155, 0.5 - (s > 0 ? crouch : 0), z + 0.087 + crouch),
         v(x + 0.17 + s * 0.17, 0.1, z),
       )
     }
     const ready = v(x - 0.15, 0.32, 0.88 + step * 0.29)
     const batPoint = p.bat
     const middle = ready.lerp(v(batPoint.x, batPoint.y, batPoint.z), Math.min(1, swing * 2.7))
-    middle.lerp(v(x + 0.17 + Math.sin(p.aim) * 0.85, 1.88, 1.36), Math.max(0, follow * 1.5 - 0.5))
+    const finish = v(
+      x + 0.17 + Math.sin(p.aim) * 0.85,
+      sweeping ? 0.93 : scoop ? 2.08 : 1.88,
+      1.36 + Math.min(0, Math.cos(p.aim)) * 0.6,
+    )
+    middle.lerp(finish, Math.max(0, follow * 1.5 - 0.5))
+    const contactAxis = scoop
+      ? v(-0.22, -0.54, 0.92)
+      : v(Math.sin(p.aim) * (crossBat ? 1.15 : 0.8), crossBat ? -0.56 : -1, 0.32)
     const axis = v(0.25, -1, 0.08)
-      .lerp(v(Math.sin(p.aim) * 0.8, -1, 0.32), swing)
-      .lerp(v(0.85, 0.89, 0.14), follow)
+      .lerp(contactAxis, swing)
+      .lerp(v(crossBat ? Math.sin(p.aim) : 0.85, 0.89, Math.cos(p.aim) * 0.55), follow)
       .normalize()
     bat.position.copy(middle).addScaledVector(axis, 0.245)
     bat.quaternion.setFromUnitVectors(up, axis.clone().negate())
     for (const [i, s] of [-1, 1].entries()) {
       const hand = middle.clone().addScaledVector(axis, -0.48 + s * 0.058)
-      const joint = v(x + 0.05 + s * 0.249, 1.07 + 0.29 * follow, 1.28 + 0.21 * step + 0.29 * swing)
+      const joint = v(x + 0.05 + s * 0.249, 1.07 + 0.29 * follow - crouch, 1.28 + 0.21 * step + 0.29 * swing)
       arms[i](v(x + 0.1 + s * 0.21, height + 0.49, body.position.z + 0.095), joint, hand)
     }
   }

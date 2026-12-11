@@ -1,4 +1,4 @@
-import { clamp, Practice, RUN_UP, type Action } from './simulation.ts'
+import { clamp, Practice, RUN_UP, wrapAngle, type Action } from './simulation.ts'
 
 export function coach(p: Practice) {
   if (!Number.isFinite(p.swing))
@@ -39,12 +39,13 @@ export function reference(p: Practice) {
     const x = p.path.at(p.path.arrival(depth)).x
     for (const move of [-1, 0, 1]) {
       const aligned = Math.asin(clamp((x - move * 0.35) / 0.22, -0.999, 0.999))
-      for (const aim of [p.aim, aligned]) {
+      // Mirrored front and rear shots can have the same sideways reach.
+      for (const aim of [p.aim, aligned, wrapAngle(Math.PI - aligned)]) {
         const trial = replay(p, [{ at: 0, step, move, aim }])
         trial.advance(0.5)
         trial.input({ at: trial.ideal, swing: true })
         trial.advance(4)
-        const cost = trial.contactError + 0.09 * Math.abs(aim - p.aim)
+        const cost = trial.contactError + 0.09 * Math.abs(wrapAngle(aim - p.aim))
         // A near-perfect shot can have slightly less height error than an on-time one.
         const improvesTiming = trial.quality === p.quality && Math.abs(trial.timing) <= Math.abs(p.timing)
         if (trial.hit && cost < score && (trial.contactError <= p.contactError || improvesTiming)) {

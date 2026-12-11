@@ -2,7 +2,7 @@ import * as T from 'three'
 import { ground } from './ground'
 import { batter, bowler } from './players'
 import { oval, part } from './models'
-import { clamp, type Practice } from './simulation'
+import { cameraAngle, clamp, type Practice } from './simulation'
 
 export type View = 'high' | 'shoulder' | 'tv'
 
@@ -42,6 +42,8 @@ export class Lane {
   marker = new T.Group()
   private cue = document.getElementById('cue')!
   private projected = new T.Vector3()
+  readonly aimOrigin = { x: 0, y: 0 }
+  private bearing = document.getElementById('bearing')!
   base = new T.Vector3()
   target = new T.Vector3()
   constructor(canvas: HTMLCanvasElement) {
@@ -128,11 +130,12 @@ export class Lane {
     camera.lookAt(target)
     if (p.hit) {
       const tv = this.view === 'tv'
-      const f = clamp((p.time - p.contactTime) / (tv ? 0.21 : 0.13), 0, 1)
+      const f = clamp((p.time - p.contactTime) / (tv ? 0.21 : p.velocity.z < 0 ? 0.085 : 0.13), 0, 1)
       const blend = f * f * (3 - 2 * f)
       if (tv) camera.position.z -= Math.min(14, 21 - z) * blend
       else {
-        camera.position.z += clamp(z - 4, 0, 14) * blend
+        // Retreat with shots behind the wicket so they cannot overtake the shoulder camera.
+        camera.position.z += (clamp(z - 4, 0, 14) + Math.min(0, z - 1.35)) * blend
         camera.position.x += x * 0.52 * blend
       }
       camera.position.y += (tv ? 0.9 : 1.6) * blend
@@ -141,6 +144,15 @@ export class Lane {
     const size = camera.position.distanceTo(this.ball.position) * Math.tan((camera.fov * Math.PI) / 360)
     this.ball.scale.setScalar(Math.max(0.053, size * 0.015))
     this.renderer.render(this.scene, this.camera)
+    this.bearing.hidden = !(p.phase === 'ready' || (p.phase === 'bowling' && !Number.isFinite(p.swing)))
+    if (!this.bearing.hidden) {
+      const origin = this.projected.set(p.x, 0.87 - 0.068 * p.step, 0.968 + 0.26 * p.step).project(camera)
+      this.aimOrigin.x = ((origin.x + 1) * innerWidth) / 2
+      this.aimOrigin.y = ((1 - origin.y) * innerHeight) / 2
+      this.bearing.style.left = `${this.aimOrigin.x}px`
+      this.bearing.style.top = `${this.aimOrigin.y}px`
+      this.bearing.style.transform = `translate(-50%,-50%) rotate(${cameraAngle(p.aim, this.handedness)}rad)`
+    }
     const remaining = p.cueRemaining
     this.cue.hidden = !(
       p.assists.ring &&

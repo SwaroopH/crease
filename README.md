@@ -19,9 +19,9 @@ Open the local URL printed in the terminal. No backend, account or API keys are 
 
 Keep the defaults: **90 km/h, Middle, Good**. Select **Bowl ball** or press **Space**. Leave your feet neutral, aim straight and swing when the green ring closes around the ball. The ring marks when to start swinging, not when the bat meets the ball. Its timing changes with your stance.
 
-- **Mouse or touch:** Drag the left pad to plant a stance. Release to keep it, drag again to adjust, or tap the center to reset. Drag the right dial to aim and release it to swing. With two thumbs, you can still change your footwork while aiming.
-- **Keyboard and mouse:** Hold **W/S** for front/back foot and **A/D** to move across the crease. Move the mouse over the pitch to aim, then left-click to swing.
-- **Camera:** High (default) and Shoulder look toward the bowler. TV looks toward the batter. Left and right always follow the screen, so cover is on the right in the batter views and on the left in TV.
+- **Keyboard and mouse:** Hold **W/S** for front/back foot and **A/D** to move across the crease. Move the pointer anywhere around the white dot on the batter to aim through 360°, then left-click to swing. Distance from the dot does not set power.
+- **Mouse or touch pads:** Drag the left pad to plant a stance. Release to keep it, drag again to adjust, or tap the center to reset. Drag in any direction from the center of the right dial and release to swing. With two thumbs, you can still change your footwork while aiming.
+- **Camera:** In High and Shoulder, aim up for straight, right for point, left for square leg and down for shots behind the keeper. TV turns the field 180°, so straight is down and behind the keeper is up.
 
 You get one swing per ball. Only the timing ring is enabled by default. **Assists** lets you independently switch on a bounce marker, automatic lateral positioning, automatic front/back foot selection, a wider timing window and 65% delivery speed. Changes apply to the next attempt.
 
@@ -31,13 +31,16 @@ Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, 
 
 - **Cover drive:** In High view choose **Off / Full / Swing**, with 20 cm toward off. Step forward and right, then aim toward cover.
 - **Back-foot pull:** Choose **Leg / Short / Pace**. Step back and aim left toward square leg.
+- **Late cut:** Choose **Off / Short / Pace**. Step back and aim down and right toward backward point.
+- **Sweep or reverse sweep:** Choose **Full / Spin** with zero deviation. Step forward and aim just behind square, left for a leg-side sweep on **Leg** or right for a reverse sweep on **Off**.
+- **Scoop:** Choose **Middle / Full / Pace**, step forward and aim straight down behind the keeper.
 - **Read a spell:** Choose **Bowler spells** and face express pace, left-arm swing, a seam bowler or a leg-spinner.
 
 **Repeat ball** bowls the same delivery with fresh batting input, even if you changed the editor. **Next ball** uses the current custom settings or advances the bowler's spell.
 
 ## Review a shot
 
-The arrow shows your intended direction. The report shows actual direction on contact, contact quality, early/late timing and one coaching tip. Choose **Replay** to watch the last attempt at quarter speed. Pause near contact or toggle **Ghost** to compare your stance and bat with a simulated reference shot when one is available. **Back** returns to the same result without consuming a ball.
+The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, contact quality, early/late timing and one coaching tip. Choose **Replay** to watch the last attempt at quarter speed. Pause near contact or toggle **Ghost** to compare your stance and bat with a simulated reference shot when one is available. **Back** returns to the same result without consuming a ball.
 
 ## Test and build
 

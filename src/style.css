@@ -466,6 +466,14 @@ kbd {
   width: 100%;
   margin-bottom: 9px;
 }
+#direction {
+  white-space: nowrap;
+  width: max-content;
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
 #direction:before {
   content: '';
   display: inline-block;
@@ -494,6 +502,11 @@ kbd {
 }
 #feedback {
   font-size: 13px;
+}
+#stroke:not(:empty) {
+  display: block;
+  font-size: 12px;
+  color: #dce9e7;
 }
 #replay {
   font-size: 12px;
@@ -705,6 +718,38 @@ p {
 }
 #assists svg {
   color: var(--lime);
+}
+#bearing {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #14211dbb);
+}
+#bearing:before,
+#bearing:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+#bearing:before {
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: white;
+}
+#bearing:after {
+  width: 15px;
+  height: 13px;
+  background: var(--lime);
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+@media (pointer: coarse) {
+  #bearing {
+    display: none;
+  }
 }
 #cue {
   position: absolute;

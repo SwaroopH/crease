@@ -91,11 +91,58 @@ export function trajectory(delivery: Delivery) {
   return { bounce, arrival, at, step, release }
 }
 
+export const wrapAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
+
+// World angles start at the bowler (+Z). Screen angles start at twelve o'clock.
+// This reflection is its own inverse, so the dial and the pointer use the same transform.
+export function cameraAngle(angle: number, handedness: number) {
+  return wrapAngle((handedness === 1 ? Math.PI : 0) - angle)
+}
+
 export function direction(angle: number) {
   const a = Math.abs(angle)
   if (a < 0.24) return 'Straight'
+  if (a > 2.94) return 'Behind keeper'
+  if (a > 2.32) return angle < 0 ? 'Third man' : 'Fine leg'
+  if (a > 1.74) return angle < 0 ? 'Backward point' : 'Backward square'
   if (angle < 0) return a < 0.61 ? 'Mid-off' : a < 1.23 ? 'Cover' : 'Point'
   return a < 0.61 ? 'Mid-on' : a < 1.23 ? 'Midwicket' : 'Square leg'
+}
+
+// The same field position can be reached with different strokes. Choose at the
+// start of the swing, using the ball's predicted height at the planted stance.
+function stroke(aim: number, step: number, ball: Point, style?: Style) {
+  const angle = Math.abs(aim)
+  if (angle < 1.15) return angle < 0.24 ? 'Straight drive' : aim < 0 ? 'Cover drive' : 'On drive'
+  if (angle > 2.7 && step > 0.5 && ball.y < 0.51 && Math.abs(ball.x) < 0.36) return 'Scoop'
+  if (angle > 2.94) return 'Ramp'
+  if (style === 'Spin' && step > 0.5 && ball.y < 0.56 && angle < 2.48)
+    return aim < 0 ? 'Reverse sweep' : 'Sweep'
+  if (aim < 0) {
+    if (angle > 2.42) return 'Glide'
+    if (step < -0.5 && ball.y > 0.48) return angle > 1.74 ? 'Late cut' : 'Cut'
+    return 'Square drive'
+  }
+  if (step < -0.5 && ball.y > 0.58 && angle < 2.34) return 'Pull'
+  return angle > 1.74 ? 'Leg glance' : 'Flick'
+}
+
+type Stroke = ReturnType<typeof stroke>
+const strokes: Record<Stroke, { power: number; lift: number }> = {
+  'Straight drive': { power: 1, lift: 3 },
+  'Cover drive': { power: 1, lift: 3 },
+  'On drive': { power: 1, lift: 3 },
+  'Square drive': { power: 0.88, lift: 2 },
+  Scoop: { power: 0.5, lift: 9 },
+  Ramp: { power: 0.56, lift: 7 },
+  Sweep: { power: 0.82, lift: 2 },
+  'Reverse sweep': { power: 0.74, lift: 2 },
+  Glide: { power: 0.52, lift: 1.6 },
+  'Late cut': { power: 0.67, lift: 2 },
+  Cut: { power: 0.92, lift: 2.5 },
+  Pull: { power: 1.03, lift: 4.8 },
+  'Leg glance': { power: 0.58, lift: 1.9 },
+  Flick: { power: 0.8, lift: 3 },
 }
 
 export class Practice {
@@ -108,6 +155,7 @@ export class Practice {
   step = 0
   aim = 0
   swing = Infinity
+  shot: Stroke | null = null
   ball: Point
   velocity = { x: 0, y: 0, z: 0 }
   quality: Quality | null = null
@@ -188,7 +236,15 @@ export class Practice {
       this.move = action.move ?? this.move
       this.stride = action.step ?? this.stride
       this.aim = action.aim ?? this.aim
-      if (action.swing) this.swing = action.at
+      if (action.swing) {
+        this.swing = action.at
+        this.shot = stroke(
+          this.aim,
+          this.step,
+          this.path.at(this.path.arrival(this.depth)),
+          this.delivery.style,
+        )
+      }
     }
     if (!Number.isFinite(this.swing)) {
       const stride = this.assists.stride ? this.path.step : this.stride
@@ -231,11 +287,12 @@ export class Practice {
     const miss = this.contactError
     this.quality = miss < 0.37 ? 'Middled' : miss < 0.77 ? 'Clean' : 'Edge'
     this.timing = Math.round(error * 1000)
-    this.angle = clamp(this.aim - error * 3 + dx * 2.25, -1.86, 1.86)
-    const speed = (30 + this.delivery.speed * 0.055) * (1 - 0.63 * miss)
+    this.angle = wrapAngle(this.aim - error * 3 + dx * 2.25)
+    const { power, lift } = strokes[this.shot!]
+    const speed = (30 + this.delivery.speed * 0.055) * (1 - 0.63 * miss) * power
     this.velocity = {
       x: Math.sin(this.angle) * speed,
-      y: clamp(3 + dy * 8 - error * 20, 0.5, 7),
+      y: clamp(lift + dy * 8 - error * 20, 0.5, 10),
       z: Math.cos(this.angle) * speed,
     }
     this.contactTime = this.time

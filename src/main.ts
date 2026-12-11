@@ -24,11 +24,10 @@ function run() {
     camera.blur()
   }
   function toPitch(action: Omit<Action, 'at'>, at: number): Action {
-    const { aim, move } = action
+    const { move } = action
     return {
       ...action,
       at,
-      aim: aim === undefined ? undefined : aim * lane.handedness,
       move: move === undefined ? undefined : move * lane.handedness,
     }
   }
@@ -49,6 +48,7 @@ function run() {
       if (!ui.paused) game.input(toPitch(action, clock(time)))
     },
     () => start(false),
+    lane,
   )
 
   function start(repeat: boolean) {
@@ -79,7 +79,7 @@ function run() {
         preview = ui.editor.preview
         game = new Practice(preview)
       }
-      game.aim = input.held().aim * lane.handedness
+      game.aim = input.held().aim
     }
     const flight = game.flight,
       quality = game.quality

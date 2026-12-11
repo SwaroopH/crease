@@ -1,6 +1,13 @@
 import { deliveryEditor } from './editor'
 import { coach, type Review } from './review'
-import { defaultAssists, type Assists, direction, type Delivery, type Practice } from './simulation'
+import {
+  cameraAngle,
+  defaultAssists,
+  type Assists,
+  direction,
+  type Delivery,
+  type Practice,
+} from './simulation'
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 
@@ -124,6 +131,7 @@ export function hud(start: (repeat: boolean) => void, review: (open: boolean) =>
               ? 'On time'
               : `${ms} ms ${p.timing < 0 ? 'early' : 'late'}`
           el('quality').textContent = p.quality
+          el('stroke').textContent = p.hit ? p.shot : ''
           el('feedback').textContent = `${timing}${p.hit ? ` · ${direction(p.angle)}` : ''}`
           el('tip').textContent = coach(p)
           el('tick').hidden = !Number.isFinite(ms)
@@ -131,10 +139,13 @@ export function hud(start: (repeat: boolean) => void, review: (open: boolean) =>
           el('track').style.setProperty('--zone', `${p.window * 200}%`)
         }
       }
-      if (p.aim * handedness !== lastAim || lastSide !== handedness) {
+      if (p.aim !== lastAim || lastSide !== handedness) {
         lastSide = handedness
-        lastAim = p.aim * handedness
-        el('needle').setAttribute('transform', `rotate(${(lastAim * 180) / Math.PI} 60 60)`)
+        lastAim = p.aim
+        el('needle').setAttribute(
+          'transform',
+          `rotate(${(cameraAngle(p.aim, handedness) * 180) / Math.PI} 60 60)`,
+        )
         el('direction').textContent = direction(p.aim)
       }
       if (p.phase === 'bowling') {

@@ -7,7 +7,11 @@ import {
   RUN_UP,
   BAT_DELAY,
   playTime,
+  direction,
+  cameraAngle,
+  wrapAngle,
 } from '../src/simulation.ts'
+import { pointerAim } from '../src/input.ts'
 import { Spell, profiles } from '../src/bowling.ts'
 import { Review, coach, replay } from '../src/review.ts'
 
@@ -146,3 +150,43 @@ delayed.advance(4)
 const copy = replay(delayed)
 copy.advance(1.78)
 check(copy.x === 0, 'Delayed input was replayed too early')
+
+for (const side of [-1, 1]) {
+  // Screen coordinates grow downwards. In TV view the bowler is below the batter.
+  check(Math.abs(pointerAim(0, side * 80, side, 0)) < 1e-8, 'Wrong forward direction')
+  check(direction(pointerAim(0, -side * 80, side, 0)) === 'Behind keeper', 'Rear aim blocked')
+  check(
+    direction(pointerAim(80, 0, side, 0)) === (side === 1 ? 'Square leg' : 'Point'),
+    'Sideways aim reversed',
+  )
+  check(pointerAim(0, 0, side, 2.6) === 2.6, 'Dial center lost the previous bearing')
+  for (let degree = 0; degree < 360; degree++) {
+    const screen = (degree * Math.PI) / 180
+    const aim = pointerAim(100 * Math.sin(screen), -100 * Math.cos(screen), side, 0)
+    check(Math.abs(wrapAngle(cameraAngle(aim, side) - screen)) < 1e-8, 'Dial and pointer disagree')
+  }
+}
+
+for (const [line, length, step, aim, style, shot, sector] of [
+  ['Off', 'Short', -1, -2, 'Pace', 'Late cut', 'Backward point'],
+  ['Leg', 'Good', 0, 2.37, 'Pace', 'Leg glance', 'Fine leg'],
+  ['Off', 'Good', 0, -2.5, 'Pace', 'Glide', 'Third man'],
+  ['Leg', 'Full', 1, 1.85, 'Spin', 'Sweep', 'Backward square'],
+  ['Off', 'Full', 1, -1.85, 'Spin', 'Reverse sweep', 'Backward point'],
+  ['Middle', 'Full', 1, Math.PI, 'Pace', 'Scoop', 'Behind keeper'],
+  ['Middle', 'Good', 0, -Math.PI, 'Pace', 'Ramp', 'Behind keeper'],
+]) {
+  const settings = { line, length, step, aim, style }
+  const p = play({ ...settings, fps: 30 })
+  check(p.hit && p.shot === shot && direction(p.angle) === sector, `Incorrect ${shot} selection or direction`)
+  check(
+    p.velocity.z < 0 && (Math.abs(p.ball.x) === 4.5 || p.ball.z === -4),
+    `${shot} missed rear half of nets`,
+  )
+  check(JSON.stringify(p) === JSON.stringify(play(settings)), `${shot} changed with frame rate`)
+  const playback = replay(p)
+  playback.advance(5)
+  check(JSON.stringify(playback) === JSON.stringify(p), `${shot} replay diverged`)
+}
+const wrapped = play({ aim: Math.PI - 0.01, offset: -0.04 })
+check(wrapped.angle < 0 && wrapped.angle > -Math.PI && wrapped.ball.z === -4, 'Shot stuck at angle limit')

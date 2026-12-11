@@ -1,13 +1,19 @@
-import { clamp, type Action } from './simulation'
+import { cameraAngle, type Action } from './simulation.ts'
+
+export function pointerAim(dx: number, dy: number, handedness: number, previous: number) {
+  if (Math.hypot(dx, dy) < 6) return previous
+  return cameraAngle(Math.atan2(dx, -dy), handedness)
+}
 
 export function controls(
   canvas: HTMLCanvasElement,
   send: (input: Omit<Action, 'at'>, time: number) => void,
   next: () => void,
+  lane: { aimOrigin: { x: number; y: number }; handedness: number },
 ) {
   const keys = new Set<string>()
   const stick = document.querySelector<HTMLElement>('#feet')!
-  const aim = document.querySelector<HTMLElement>('#aim')!
+  const dial = document.querySelector<SVGSVGElement>('#field')!
   const paused = () => !!document.querySelector('dialog[open]')
   let footId: number | undefined, batId: number | undefined
   let move = 0,
@@ -34,13 +40,15 @@ export function controls(
   }
   window.addEventListener('keydown', keyboard)
   window.addEventListener('keyup', keyboard)
-  canvas.onpointermove = (e) => {
+  const point = (e: PointerEvent, swing: boolean) => {
     if (e.pointerType !== 'mouse' || paused() || footId !== undefined || batId !== undefined) return
-    angle = clamp((e.clientX / innerWidth - 0.5) * 4, -1.55, 1.55)
-    send({ aim: angle }, e.timeStamp)
+    const { x, y } = lane.aimOrigin
+    angle = pointerAim(e.clientX - x, e.clientY - y, lane.handedness, angle)
+    send({ aim: angle, swing }, e.timeStamp)
   }
+  canvas.onpointermove = (e) => point(e, false)
   canvas.onpointerdown = (e) => {
-    if (e.button === 0 && e.pointerType === 'mouse') send({ swing: true }, e.timeStamp)
+    if (e.button === 0) point(e, true)
   }
   const feet = (e: PointerEvent) => {
     if (footId !== e.pointerId) return
@@ -75,23 +83,29 @@ export function controls(
   }
   const target = (e: PointerEvent) => {
     if (e.pointerId !== batId) return
-    const r = aim.getBoundingClientRect()
-    angle = clamp((e.clientX - r.left - r.width / 2) / (r.width * 0.3), -1.55, 1.55)
+    const r = dial.getBoundingClientRect()
+    angle = pointerAim(
+      e.clientX - r.left - r.width / 2,
+      e.clientY - r.top - r.height / 2,
+      lane.handedness,
+      angle,
+    )
     send({ aim: angle }, e.timeStamp)
   }
-  aim.onpointerdown = (e) => {
+  dial.onpointerdown = (e) => {
     if (batId !== undefined || e.button !== 0) return
     batId = e.pointerId
-    aim.setPointerCapture(batId)
+    dial.setPointerCapture(batId)
     target(e)
   }
-  aim.onpointermove = target
-  aim.onpointerup = (e) => {
+  dial.onpointermove = target
+  dial.onpointerup = (e) => {
     if (e.pointerId !== batId) return
+    target(e)
     batId = undefined
     send({ swing: true }, e.timeStamp)
   }
-  aim.onlostpointercapture = aim.onpointercancel = (e) => {
+  dial.onlostpointercapture = dial.onpointercancel = (e) => {
     if (e.pointerId === batId) batId = undefined
   }
   window.addEventListener('blur', () => {
