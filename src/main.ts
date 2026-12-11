@@ -71,7 +71,7 @@ function run() {
     if (playback) {
       if (pausedAt === undefined && !ui.frozen) playback.advance(elapsed)
       ui.show(playback.actual, lane.handedness, playback)
-      lane.draw(playback.actual, game.assists.marker, now / 1000, ui.comparing ? playback.ghost : undefined)
+      lane.draw(playback.actual, game.assists.marker, now / 1000, playback, ui.comparing)
       return
     }
     if (game.phase === 'ready') {

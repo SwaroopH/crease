@@ -2,7 +2,9 @@ import * as T from 'three'
 import { ground } from './ground'
 import { batter, bowler } from './players'
 import { oval, part } from './models'
-import { cameraAngle, clamp, type Practice } from './simulation'
+import { cameraAngle, clamp, RUN_UP, type Practice } from './simulation'
+import { ballRadius, battingPose } from './batting'
+import type { Review } from './review'
 
 export type View = 'high' | 'shoulder' | 'tv'
 
@@ -110,27 +112,35 @@ export class Lane {
     this.camera.updateProjectionMatrix()
   }
 
-  draw(p: Practice, showMarker: boolean, now: number, ghost?: Practice) {
+  draw(p: Practice, showMarker: boolean, now: number, replay?: Review, compare = false) {
     const { camera, base, target } = this
-    const animationTime = p.phase === 'ready' ? now : p.time
+    const ghost = compare ? replay?.ghost : undefined
+    const contactFrame = replay?.contactFrame
+    // Include the instant between ticks when the ball first touches the bat
+    // in slow motion, without rewinding the simulation or changing its result.
+    const time = contactFrame ? p.contactTime : p.time
+    const animationTime = p.phase === 'ready' ? now : time
     this.bowl(p, animationTime, camera.aspect)
-    this.bat(p, animationTime)
+    const pose = battingPose(p, time)
+    this.bat(pose)
     this.ghostRoot.visible = !!ghost
-    if (ghost) this.poseGhost(ghost, animationTime)
+    if (ghost) this.poseGhost(battingPose(ghost, time))
     const spot = p.path.at(p.path.bounce)
     this.marker.position.set(spot.x, 0.012, spot.z)
     this.marker.visible = showMarker && p.flight < p.path.bounce
     this.ground.bails.visible = p.quality !== 'Bowled'
-    const { x, y, z } = p.ball
+    const { x, y, z } = contactFrame ? p.path.at(time - RUN_UP) : p.ball
     this.ball.visible = this.shadow.visible = p.flight >= 0
     this.ball.position.set(x, y, z)
     this.ball.rotation.set(p.flight * 12, 0.21, Math.PI / 3)
     this.shadow.position.set(x, 0.016, z)
     camera.position.copy(base)
     camera.lookAt(target)
-    if (p.hit) {
+    // Track the ball in live play, but keep the full follow-through in frame
+    // when reviewing the batter's technique.
+    if (p.hit && !replay) {
       const tv = this.view === 'tv'
-      const f = clamp((p.time - p.contactTime) / (tv ? 0.21 : p.velocity.z < 0 ? 0.085 : 0.13), 0, 1)
+      const f = clamp((time - p.contactTime) / (tv ? 0.21 : p.velocity.z < 0 ? 0.085 : 0.13), 0, 1)
       const blend = f * f * (3 - 2 * f)
       if (tv) camera.position.z -= Math.min(14, 21 - z) * blend
       else {
@@ -142,11 +152,12 @@ export class Lane {
       camera.lookAt(x * blend, y * blend, target.z + (z - target.z) * blend)
     }
     const size = camera.position.distanceTo(this.ball.position) * Math.tan((camera.fov * Math.PI) / 360)
-    this.ball.scale.setScalar(Math.max(0.053, size * 0.015))
+    const enlargement = clamp(Math.abs(z - p.depth) / 2, 0, 1)
+    this.ball.scale.setScalar(ballRadius + enlargement * (Math.max(0.053, size * 0.015) - ballRadius))
     this.renderer.render(this.scene, this.camera)
     this.bearing.hidden = !(p.phase === 'ready' || (p.phase === 'bowling' && !Number.isFinite(p.swing)))
     if (!this.bearing.hidden) {
-      const origin = this.projected.set(p.x, 0.87 - 0.068 * p.step, 0.968 + 0.26 * p.step).project(camera)
+      const origin = this.projected.copy(pose.hips).project(camera)
       this.aimOrigin.x = ((origin.x + 1) * innerWidth) / 2
       this.aimOrigin.y = ((1 - origin.y) * innerHeight) / 2
       this.bearing.style.left = `${this.aimOrigin.x}px`

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { box, oval, part, pole, texture } from './models'
-import { BAT_DELAY, RUN_UP, clamp, type Practice } from './simulation'
+import { RUN_UP, clamp, type Practice } from './simulation'
+import { armLength, blade, legLength, type BatPose } from './batting'
 
 const kit = '#102957',
   teal = '#0d9299',
@@ -32,18 +33,28 @@ function leg(root: T.Group, batter: boolean, s: number) {
   oval(shoe, '#ccd5df', 0, 0.036, -0.038, 0.081, 0.032, 0.153)
   box(shoe, batter ? blue : teal, 0, 0.075, 0.087, 0.088, 0.055, 0.025)
   for (const x of [-0.064, 0.064]) box(shoe, kit, x, 0.07, -0.04, 0.018, 0.022, 0.105).rotation.x = -0.27
-  shoe.rotation.y = batter ? Math.PI - s * 0.44 : -s * 0.26
+  const toeAngle = s < 0 ? -1.12 : -Math.PI / 2
+  shoe.rotation.y = batter ? Math.PI + toeAngle : -s * 0.26
+  const padFacing = new T.Vector3()
+  const padBasis = new T.Matrix4()
   if (batter) {
-    box(shin, white, 0, 0.08, 0.073, 0.162, 1.17, 0.086)
-    for (let i = -2; i <= 2; i++) pole(shin, '#f7faf3', i * 0.031, 0.07, 0.122, 0.015, 1.1)
+    box(shin, white, 0, 0.14, 0.073, 0.162, 1.02, 0.086)
+    for (let i = -2; i <= 2; i++) pole(shin, '#f7faf3', i * 0.031, 0.13, 0.122, 0.015, 0.94)
     box(shin, kit, 0, 0.33, 0.137, 0.085, 0.072, 0.014)
   } else {
     box(thigh, teal, 0.085 * s, 0.12, 0, 0.012, 0.7, 0.041).rotation.z = 0.05 * s
     box(shin, teal, 0.069 * s, 0.03, 0, 0.013, 0.94, 0.03).rotation.z = -0.035 * s
   }
-  return (hip: T.Vector3, joint: T.Vector3, foot: T.Vector3) => {
+  return (hip: T.Vector3, joint: T.Vector3, foot: T.Vector3, drive = 0) => {
     segment(thigh, hip, joint)
     segment(shin, joint, foot)
+    if (batter) {
+      const facing = toeAngle + drive * (s < 0 ? 1.06 : 1.25)
+      padFacing.set(Math.sin(facing), 0, Math.cos(facing))
+      const along = joint.clone().sub(foot).normalize()
+      const across = along.clone().cross(padFacing).normalize()
+      shin.quaternion.setFromRotationMatrix(padBasis.makeBasis(across, along, across.clone().cross(along)))
+    }
     knee.position.copy(joint)
     shoe.position.copy(foot)
     shoe.position.y -= 0.1
@@ -66,6 +77,7 @@ function arm(root: T.Group, batter: boolean) {
     elbow.position.copy(joint)
     segment(fore, joint, fist)
     hand.position.copy(fist)
+    return hand
   }
 }
 
@@ -154,13 +166,13 @@ function torso(parent: T.Group, batter: boolean) {
       box(body, stripe, s * 0.167, 0.494, 0.118, 0.135, 0.011, 0.02).rotation.z = -s * 0.2
     }
   }
-  return body
+  return { body, head }
 }
 
 export function bowler(scene: T.Scene) {
   const root = new T.Group()
   scene.add(root)
-  const body = torso(root, false)
+  const { body } = torso(root, false)
   const legs = [leg(root, false, -1), leg(root, false, 1)]
   const arms = [arm(root, false), arm(root, false)]
   const held = oval(root, '#df1727', 0, 0, 0, 0.051, 0.051, 0.051)
@@ -208,15 +220,25 @@ export function bowler(scene: T.Scene) {
   }
 }
 
+// Equal-length two-link chain; the pole picks the side the joint bends towards.
+function bend(start: T.Vector3, end: T.Vector3, pole: T.Vector3, length: number) {
+  const line = end.clone().sub(start)
+  const height = Math.sqrt(Math.max(0, length ** 2 - line.lengthSq() / 4))
+  line.normalize()
+  pole.addScaledVector(line, -pole.dot(line)).normalize()
+  return start.clone().lerp(end, 0.5).addScaledVector(pole, height)
+}
+
 export function batter(scene: T.Object3D, ghost = false) {
   const root = new T.Group()
   scene.add(root)
-  const body = torso(root, true)
+  const { body, head } = torso(root, true)
   const legs = [leg(root, true, -1), leg(root, true, 1)]
   const arms = [arm(root, true), arm(root, true)]
   const bat = new T.Group()
   root.add(bat)
-  box(bat, '#ffda8d', 0, 0.269, 0, 0.127, 0.55, 0.053)
+  const basis = new T.Matrix4()
+  box(bat, '#ffda8d', 0, blade.length / 2, 0, blade.width, blade.length, blade.thickness)
   pole(bat, '#ffdc9a', 0, 0.581, 0, 0.029, 0.155)
   pole(bat, '#ff4625', 0, 0.742, 0, 0.025, 0.26)
   box(bat, '#e94620', 0, 0.39, 0.03, 0.093, 0.18, 0.012)
@@ -238,47 +260,21 @@ export function batter(scene: T.Object3D, ghost = false) {
       obj.renderOrder = 2
     })
   }
-  return (p: Practice, idle: number) => {
-    const { x, step } = p
-    const swing = clamp(p.elapsedSwing / BAT_DELAY, 0, 1)
-    const follow = clamp((p.elapsedSwing - BAT_DELAY) / 0.23, 0, 1)
-    const sweeping = p.shot === 'Sweep' || p.shot === 'Reverse sweep'
-    const scoop = p.shot === 'Scoop' || p.shot === 'Ramp'
-    const crossBat = sweeping || p.shot === 'Pull' || p.shot === 'Cut' || p.shot === 'Late cut'
-    const crouch = swing * (sweeping ? 0.22 : scoop ? 0.14 : 0)
-    const height = 0.873 - 0.068 * step + 0.008 * Math.sin(3 * idle) - crouch
-    body.position.set(x + 0.169, height, 0.968 + 0.26 * step)
-    body.rotation.set(0.22 + crouch, -0.34 + follow * (crossBat ? Math.sin(p.aim) * 1.1 : 0.88), 0.14)
+  return ({ hips, sockets, rotation, feet, shoulders, hands, sweet, axis, across, face, drive }: BatPose) => {
+    body.position.copy(hips)
+    body.rotation.copy(rotation)
+    // Keep the eyes level and let the chin dip towards the ball.
+    head.quaternion.copy(body.quaternion).invert()
+    head.rotateX(0.04 + rotation.x * 0.6)
+    bat.position.copy(sweet).addScaledVector(axis, -blade.sweet)
+    bat.quaternion.setFromRotationMatrix(basis.makeBasis(across, axis, face))
     for (const [i, s] of [-1, 1].entries()) {
-      const z = 0.96 - s * 0.178 + (s < 0 ? Math.max(0, step) : Math.min(0, step)) * 0.4
-      legs[i](
-        v(x + 0.17 + s * 0.082, height, body.position.z),
-        v(x + 0.16 + s * 0.155, 0.5 - (s > 0 ? crouch : 0), z + 0.087 + crouch),
-        v(x + 0.17 + s * 0.17, 0.1, z),
-      )
-    }
-    const ready = v(x - 0.15, 0.32, 0.88 + step * 0.29)
-    const batPoint = p.bat
-    const middle = ready.lerp(v(batPoint.x, batPoint.y, batPoint.z), Math.min(1, swing * 2.7))
-    const finish = v(
-      x + 0.17 + Math.sin(p.aim) * 0.85,
-      sweeping ? 0.93 : scoop ? 2.08 : 1.88,
-      1.36 + Math.min(0, Math.cos(p.aim)) * 0.6,
-    )
-    middle.lerp(finish, Math.max(0, follow * 1.5 - 0.5))
-    const contactAxis = scoop
-      ? v(-0.22, -0.54, 0.92)
-      : v(Math.sin(p.aim) * (crossBat ? 1.15 : 0.8), crossBat ? -0.56 : -1, 0.32)
-    const axis = v(0.25, -1, 0.08)
-      .lerp(contactAxis, swing)
-      .lerp(v(crossBat ? Math.sin(p.aim) : 0.85, 0.89, Math.cos(p.aim) * 0.55), follow)
-      .normalize()
-    bat.position.copy(middle).addScaledVector(axis, 0.245)
-    bat.quaternion.setFromUnitVectors(up, axis.clone().negate())
-    for (const [i, s] of [-1, 1].entries()) {
-      const hand = middle.clone().addScaledVector(axis, -0.48 + s * 0.058)
-      const joint = v(x + 0.05 + s * 0.249, 1.07 + 0.29 * follow - crouch, 1.28 + 0.21 * step + 0.29 * swing)
-      arms[i](v(x + 0.1 + s * 0.21, height + 0.49, body.position.z + 0.095), joint, hand)
+      const hip = sockets[i]
+      const kneeDirection = s < 0 ? v(-0.8 + drive, 0, 0.75) : v(-1 + 0.95 * drive, 0, 0.36 + drive)
+      const knee = bend(hip, feet[i], kneeDirection, legLength / 2)
+      legs[i](hip, knee, feet[i], drive)
+      const elbow = bend(shoulders[i], hands[i], s < 0 ? v(-0.2, -1, -1) : v(0.3, -1, -0.1), armLength / 2)
+      arms[i](shoulders[i], elbow, hands[i]).quaternion.copy(bat.quaternion)
     }
   }
 }

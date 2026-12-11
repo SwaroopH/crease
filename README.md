@@ -25,6 +25,8 @@ Keep the defaults: **90 km/h, Middle, Good**. Select **Bowl ball** or press **Sp
 
 You get one swing per ball. Only the timing ring is enabled by default. **Assists** lets you independently switch on a bounce marker, automatic lateral positioning, automatic front/back foot selection, a wider timing window and 65% delivery speed. Changes apply to the next attempt.
 
+Start your step before the ring closes. The batter lifts the bat as the delivery approaches. Your click or dial release starts the downswing. Clicking mid-step commits you to the reach you have at that instant. The raised foot lands, but you lose power and control. The wider timing assist adjusts the backlift without making the bat wider.
+
 ## Practice drills
 
 Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, speed (60–150 km/h), line, length and movement. Swing curves in flight; seam and spin deviate after the bounce. Fine-tune the line and bounce distance in centimeters. Negative line or movement values point toward off, positive toward leg.
@@ -34,13 +36,17 @@ Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, 
 - **Late cut:** Choose **Off / Short / Pace**. Step back and aim down and right toward backward point.
 - **Sweep or reverse sweep:** Choose **Full / Spin** with zero deviation. Step forward and aim just behind square, left for a leg-side sweep on **Leg** or right for a reverse sweep on **Off**.
 - **Scoop:** Choose **Middle / Full / Pace**, step forward and aim straight down behind the keeper.
+- **Find the edge:** At **90 km/h / Middle / Good**, keep your feet neutral and aim straight. Compare an on-time drive at 0 cm with one at +8 cm using **Fine-tune line & length**. The second should catch the edge and deflect. At +11 cm it should miss the bat.
+- **Avoid the toe:** Try **Middle / Full** with neutral feet, then repeat with an early front-foot step. Compare how low the ball meets the blade and how quickly it comes off.
 - **Read a spell:** Choose **Bowler spells** and face express pace, left-arm swing, a seam bowler or a leg-spinner.
 
 **Repeat ball** bowls the same delivery with fresh batting input, even if you changed the editor. **Next ball** uses the current custom settings or advances the bowler's spell.
 
 ## Review a shot
 
-The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, contact quality, early/late timing and one coaching tip. Choose **Replay** to watch the last attempt at quarter speed. Pause near contact or toggle **Ghost** to compare your stance and bat with a simulated reference shot when one is available. **Back** returns to the same result without consuming a ball.
+The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, contact quality, early/late timing and one coaching tip. Choose **Replay** to watch the last attempt at quarter speed. The camera stays on the batter through the finish. Pause near contact or toggle **Ghost** to compare your stance and bat with a simulated reference shot when one is available. **Back** returns to the same result without consuming a ball.
+
+The green timing band shows the swing-start range for a middled shot. Timing alone doesn't guarantee one: the ball has to meet the moving blade near its sweet spot. Edges deflect and toe hits lose pace. A miss is measured at the ball's closest approach to the bat, so the tip can distinguish timing from footwork or alignment.
 
 ## Test and build
 
@@ -55,7 +61,8 @@ The [simulation tests](tests/practice.test.mjs) cover ball movement, footwork, a
 ## Project layout
 
 - [src/main.ts](src/main.ts) — game loop, pauses and retries
-- [src/simulation.ts](src/simulation.ts) — fixed-step ball flight, bat contact and shot outcomes
+- [src/simulation.ts](src/simulation.ts) — fixed-step ball flight, swing timing and shot outcomes
+- [src/batting.ts](src/batting.ts) and [src/impact.ts](src/impact.ts) — shared stance and bat pose, swept ball–blade contact
 - [src/bowling.ts](src/bowling.ts) and [src/editor.ts](src/editor.ts) — bowler profiles, spells and custom deliveries
 - [src/review.ts](src/review.ts) — coaching, deterministic playback and reference swings
 - [src/scene.ts](src/scene.ts), [src/ground.ts](src/ground.ts), [src/players.ts](src/players.ts) and [src/models.ts](src/models.ts) — rendering, camera, practice lane and animated players

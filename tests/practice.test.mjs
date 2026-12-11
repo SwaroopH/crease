@@ -12,6 +12,16 @@ import {
   wrapAngle,
 } from '../src/simulation.ts'
 import { pointerAim } from '../src/input.ts'
+import {
+  armLength,
+  ballRadius,
+  battingPose,
+  blade,
+  finishDuration,
+  legLength,
+  swingDelay,
+} from '../src/batting.ts'
+import { sweepBlade } from '../src/impact.ts'
 import { Spell, profiles } from '../src/bowling.ts'
 import { Review, coach, replay } from '../src/review.ts'
 
@@ -63,7 +73,7 @@ check(!play({ ...pull, step: 1 }).hit, 'Front foot reached a bouncer')
 check(play().quality === 'Middled', 'Straight drive')
 check(play({ offset: -0.04 }).timing === -40, 'Early swing')
 check(play({ offset: 0.04 }).timing === 40, 'Late swing')
-check(play({ aim: 0.85 }).quality === 'Edge', 'Thin contact')
+check(play({ lineCm: 8 }).quality === 'Edge', 'Thin contact')
 check(play({ leave: true }).quality === 'Bowled', 'Middle stump')
 check(play({ line: 'Outside off' }).quality === 'Missed', 'Wide miss')
 check(play({ line: 'Outside leg', leave: true }).quality === 'Left', 'Leave')
@@ -190,3 +200,169 @@ for (const [line, length, step, aim, style, shot, sector] of [
 }
 const wrapped = play({ aim: Math.PI - 0.01, offset: -0.04 })
 check(wrapped.angle < 0 && wrapped.angle > -Math.PI && wrapped.ball.z === -4, 'Shot stuck at angle limit')
+
+// Sweep across both faces in one tick. The centre at either endpoint is well
+// outside the blade, and the second case just clears the rounded edge.
+const pose = play(cover)
+const faceOn = battingPose(pose, pose.swing + BAT_DELAY)
+function crossFace(x) {
+  const at = (z) => faceOn.sweet.clone().addScaledVector(faceOn.across, x).addScaledVector(faceOn.face, z)
+  return sweepBlade(at(0.085), at(-0.085), faceOn, faceOn)
+}
+const halfWidth = blade.width / 2
+const centre = crossFace(0)
+check(
+  centre.hit && Math.abs(centre.fraction - (0.085 - ballRadius - blade.thickness / 2) / 0.17) < 1e-8,
+  'Fast ball tunnelled or struck the wrong face',
+)
+check(crossFace(halfWidth + ballRadius - 0.0001).hit, 'Grazing edge missed')
+check(!crossFace(halfWidth + ballRadius + 0.0001).hit, 'Air outside the edge counted as contact')
+const edge = play({ lineCm: 8 })
+const toe = play({ length: 'Full' })
+const drive = play()
+check(
+  edge.impact.speed < drive.impact.speed && Math.abs(edge.angle) > Math.abs(drive.angle),
+  'Edge did not lose pace and deflect',
+)
+check(
+  toe.impact.along < -0.7 && toe.impact.speed < drive.impact.speed && coach(toe).includes('toe'),
+  'Low toe contact lacks power loss or coaching',
+)
+const outside = play({ lineCm: 11 })
+check(
+  !outside.hit && outside.offset.dx > 0 && coach(outside).includes('leg'),
+  'Miss lost its closest approach',
+)
+
+const shuffle = new Practice(defaultBall)
+shuffle.start()
+shuffle.input({ at: 0, move: 1, step: 1 })
+shuffle.input({ at: 0.5, move: -1, step: -1 })
+for (let tick = 1; tick <= 240; tick++) {
+  const previous = shuffle.stance.feet.map((foot) => foot.clone())
+  shuffle.advance(tick / 240)
+  check(
+    shuffle.stance.feet.some((foot, i) => foot.y === 0.1 && foot.equals(previous[i])),
+    'Both feet slid together',
+  )
+  const { sockets, feet } = shuffle.pose
+  check(
+    feet.every((foot, i) => foot.distanceTo(sockets[i]) <= legLength + 1e-6),
+    'Planted leg overstretched',
+  )
+}
+check(Math.abs(shuffle.x + 0.35) < 1e-6 && shuffle.step < -0.99, 'Footwork stalled on reversal')
+const rushed = new Practice(defaultBall)
+rushed.start()
+const click = rushed.ideal
+rushed.input({ at: click - 0.05, step: 1 })
+rushed.input({ at: click, swing: true })
+rushed.advance(click + 0.01)
+const committed = rushed.step
+rushed.advance(5)
+check(
+  committed > 0 && committed < 1 && rushed.step === committed && rushed.stance.feet.every((f) => f.y === 0.1),
+  'Late stride snapped to target or froze above ground',
+)
+check(
+  rushed.impact.speed < drive.impact.speed && coach(rushed).includes('plant'),
+  'Rushed swing lost no control',
+)
+const repeated = replay(rushed)
+repeated.advance(5)
+check(JSON.stringify(repeated) === JSON.stringify(rushed), 'Moving stance replay diverged')
+
+const guard = new Practice(defaultBall).pose
+const [frontFoot, backFoot] = guard.feet
+const [bottomHand, topHand] = guard.hands
+const guardToe = guard.sweet.clone().addScaledVector(guard.axis, -blade.sweet)
+const toeGap =
+  guardToe.y - (blade.width * Math.abs(guard.across.y) + blade.thickness * Math.abs(guard.face.y)) / 2
+check(
+  frontFoot.z > 1.22 && backFoot.z < 1.22 && Math.abs(frontFoot.x - backFoot.x) < 0.06,
+  'Feet should straddle the popping crease in a side-on guard',
+)
+check(
+  guard.shoulders[1].z - guard.shoulders[0].z > 0.38 && topHand.y > bottomHand.y,
+  'The leading shoulder and top hand should face the bowler',
+)
+check(
+  toeGap >= 0 && toeGap < 0.003 && Math.abs(guardToe.x) < 0.03 && guardToe.z < backFoot.z,
+  'Bat must rest on middle guard behind the back foot',
+)
+
+// A backlift turns the shoulders, but should not pull the upper body sideways.
+for (const stance of [drive, pose, play(pull)]) {
+  for (const time of [0, stance.ideal - 0.35, stance.ideal]) {
+    const {
+      hips,
+      shoulders: [left, right],
+    } = battingPose(stance, time)
+    const chestX = (left.x + right.x) / 2
+    check(Math.abs(chestX - hips.x) < 0.09, 'Batter leaning sideways in guard')
+    check(Math.abs(left.y - right.y) < 0.035, 'Shoulders tilted during backlift')
+  }
+}
+
+for (const attempt of [
+  drive,
+  pose,
+  miss,
+  play(pull),
+  play({ step: -1, length: 'Short', line: 'Off', aim: -2 }),
+  play({ step: 1, length: 'Full', aim: Math.PI }),
+  play({ aim: Math.PI }),
+  play({ step: 1, length: 'Full', style: 'Spin', line: 'Leg', aim: 1.85 }),
+  play({ step: 1, length: 'Full', style: 'Spin', line: 'Off', aim: -1.85 }),
+  play({ assists: { wide: true }, offset: 0.14 }),
+]) {
+  check(attempt.elapsedSwing >= swingDelay(attempt) + finishDuration, 'Result interrupted the follow-through')
+  const loaded = battingPose(attempt, attempt.ideal)
+  check(loaded.sweet.y > loaded.grip.y, 'Backlift should already be up at the swing cue')
+  let previous = battingPose(attempt, attempt.swing - 0.6)
+  for (let tick = -143; tick <= 120; tick++) {
+    const current = battingPose(attempt, attempt.swing + tick / 240)
+    const { shoulders, hands, sweet, grip, axis, face, across } = current
+    check(
+      grip.distanceTo(previous.grip) < 8 / 240 && sweet.distanceTo(previous.sweet) < 21 / 240,
+      `${attempt.shot} jumped between ticks`,
+    )
+    check(face.dot(previous.face) > 0.985 && axis.dot(previous.axis) > 0.985, 'Blade flipped during swing')
+    previous = current
+    const toe = sweet.y - blade.sweet * axis.y
+    const corner = toe - (blade.width * Math.abs(across.y) + blade.thickness * Math.abs(face.y)) / 2
+    check(corner >= 0, `${attempt.shot} clipped the turf`)
+    check(
+      hands.every(
+        (hand, i) =>
+          hand.distanceTo(shoulders[i]) <= armLength + 1e-6 && Math.abs(hand.distanceTo(grip) - 0.058) < 1e-6,
+      ),
+      'Glove slipped or arm overstretched',
+    )
+    check(
+      Math.abs(grip.distanceTo(sweet) - blade.grip) < 1e-6 &&
+        across.clone().cross(axis).distanceTo(face) < 1e-6,
+      'Blade basis diverged from grip',
+    )
+  }
+}
+
+const playback = new Review(pose)
+let impactFrames = 0
+while (playback.time < 5) {
+  playback.advance(1 / 30)
+  if (playback.contactFrame) {
+    impactFrames++
+    const p = playback.actual
+    const at = battingPose(p, p.contactTime)
+    const ball = p.path.at(p.contactTime - RUN_UP)
+    check(
+      sweepBlade(ball, ball, at, at).distance < ballRadius + 0.001,
+      'Replay ball separated from bat at impact',
+    )
+  }
+}
+check(
+  impactFrames === 1 && JSON.stringify(playback.actual) === JSON.stringify(pose),
+  'Replay skipped impact or changed the original result',
+)

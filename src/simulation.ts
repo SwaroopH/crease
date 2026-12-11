@@ -1,3 +1,20 @@
+import { Vector3 } from 'three'
+import {
+  BAT_DELAY,
+  Footwork,
+  ballRadius,
+  battingPose,
+  blade,
+  contactDepth,
+  finishDuration,
+  lateralReach,
+  lateralStep,
+  swingDelay,
+} from './batting.ts'
+import { surfacePoint, sweepBlade } from './impact.ts'
+
+export { BAT_DELAY }
+
 export const lines = { 'Outside off': -0.48, Off: -0.21, Middle: 0, Leg: 0.21, 'Outside leg': 0.48 }
 export const lengths = { Full: 3.3, Good: 5.55, Short: 8.65 }
 export type Style = 'Pace' | 'Swing' | 'Seam' | 'Spin'
@@ -32,12 +49,12 @@ export type Assists = typeof defaultAssists
 export type Quality = 'Clean' | 'Middled' | 'Edge' | 'Missed' | 'Bowled' | 'Left'
 export const defaultBall: Delivery = { speed: 90, line: 'Middle', length: 'Good' }
 export const RUN_UP = 1.65
-export const BAT_DELAY = 0.135
 export function playTime(seconds: number, slow: boolean) {
   return slow && seconds > RUN_UP ? RUN_UP + (seconds - RUN_UP) * 0.65 : seconds
 }
 const DT = 1 / 240
-const radius = 0.036
+const middledLimit = 0.37
+const radius = ballRadius
 const gravity = 9.81
 export const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
@@ -86,7 +103,7 @@ export function trajectory(delivery: Delivery) {
       z: depth,
     }
   }
-  const height = at(arrival(1.35)).y
+  const height = at(arrival(contactDepth(0))).y
   const step = height < 0.4 ? 1 : height > 0.66 ? -1 : 0
   return { bounce, arrival, at, step, release }
 }
@@ -151,8 +168,8 @@ export class Practice {
   path: ReturnType<typeof trajectory>
   phase: 'ready' | 'bowling' | 'follow' | 'result' = 'ready'
   time = 0
-  x = 0
-  step = 0
+  readonly stance = new Footwork()
+  imbalance = 0
   aim = 0
   swing = Infinity
   shot: Stroke | null = null
@@ -164,6 +181,9 @@ export class Practice {
   contactTime = 0
   readonly history: Action[] = []
   offset: { dx: number; dy: number } | null = null
+  impact: { across: number; along: number; speed: number } | null = null
+  private closest = Infinity
+  private stopped = false
   contactError = Infinity
   private actions: Action[] = []
   private move = 0
@@ -179,8 +199,14 @@ export class Practice {
   get flight() {
     return this.time - RUN_UP
   }
+  get x() {
+    return this.stance.x
+  }
+  get step() {
+    return this.stance.step
+  }
   get depth() {
-    return 1.35 + 0.42 * this.step
+    return contactDepth(this.step)
   }
   get ideal() {
     return RUN_UP + this.path.arrival(this.depth) - BAT_DELAY
@@ -191,6 +217,9 @@ export class Practice {
   get window() {
     return this.assists.wide ? 0.18 : 0.12
   }
+  get goodTiming() {
+    return this.window * middledLimit
+  }
   get elapsedSwing() {
     return this.time - this.swing
   }
@@ -198,15 +227,8 @@ export class Practice {
     return this.quality !== null && ['Middled', 'Clean', 'Edge'].includes(this.quality)
   }
 
-  // The animated blade and collision checks share this moving sweet spot.
-  get bat(): Point {
-    const progress = clamp((this.elapsedSwing - BAT_DELAY) / (this.window - 0.01), -1, 1)
-    const lateral = Math.sin(this.aim)
-    return {
-      x: this.x + 0.22 * lateral + progress * 0.39 * lateral,
-      y: 0.53 - this.step * 0.27 + progress * progress * 0.48,
-      z: this.depth + progress * 0.53,
-    }
+  get pose() {
+    return battingPose(this)
   }
 
   start() {
@@ -219,14 +241,16 @@ export class Practice {
 
   advance(to: number) {
     while (this.time + DT <= to + 1e-9 && (this.phase === 'bowling' || this.phase === 'follow')) {
-      const previous = this.bat
       this.time += DT
-      if (this.phase === 'follow') this.follow()
-      else this.bowl(previous)
+      if (Number.isFinite(this.swing)) this.stance.land(DT)
+      if (this.stopped) {
+        if (this.elapsedSwing >= swingDelay(this) + finishDuration) this.phase = 'result'
+      } else if (this.phase === 'follow') this.follow()
+      else this.bowl()
     }
   }
 
-  private bowl(oldBat: Point) {
+  private bowl() {
     const oldBall = this.ball
     while (this.actions.length && (this.actions[0].appliedAt ?? this.actions[0].at) <= this.time) {
       const action = this.actions.shift()!
@@ -238,6 +262,7 @@ export class Practice {
       this.aim = action.aim ?? this.aim
       if (action.swing) {
         this.swing = action.at
+        this.imbalance = this.stance.imbalance
         this.shot = stroke(
           this.aim,
           this.step,
@@ -248,28 +273,13 @@ export class Practice {
     }
     if (!Number.isFinite(this.swing)) {
       const stride = this.assists.stride ? this.path.step : this.stride
-      this.step += clamp(stride - this.step, -DT * 7, DT * 7)
       const target = this.assists.lateral
-        ? clamp(this.path.at(this.path.arrival(this.depth)).x - 0.22 * Math.sin(this.aim), -0.5, 0.5)
-        : 0.35 * this.move
-      this.x += clamp(target - this.x, -DT * 3, DT * 3)
+        ? clamp(this.path.at(this.path.arrival(contactDepth(stride))).x - lateralReach(this.aim), -0.5, 0.5)
+        : lateralStep * this.move
+      this.stance.advance(DT, target, stride)
     }
     this.ball = this.path.at(this.flight)
-    const bat = this.bat
-    const before = oldBall.z - oldBat.z,
-      after = this.ball.z - bat.z
-    if (before >= 0 && after <= 0 && Number.isFinite(this.swing)) {
-      const fraction = before / (before - after)
-      const dx = (oldBall.x - oldBat.x) * (1 - fraction) + (this.ball.x - bat.x) * fraction
-      const dy = (oldBall.y - oldBat.y) * (1 - fraction) + (this.ball.y - bat.y) * fraction
-      const error = this.swing - this.ideal
-      this.offset = { dx, dy }
-      this.contactError = Math.max(Math.abs(dx) / 0.19, Math.abs(dy) / 0.335, Math.abs(error) / this.window)
-      if (Math.abs(error) <= this.window && Math.abs(dx) < 0.19 && Math.abs(dy) < 0.335) {
-        this.strike(dx, dy, error)
-        return
-      }
-    }
+    if (this.shot && this.ball.z < this.depth + 1.5 && this.contact(oldBall)) return
     if (this.ball.z <= 0) {
       const wicket = this.path.at(this.path.arrival(0))
       this.quality =
@@ -279,33 +289,67 @@ export class Practice {
             ? 'Missed'
             : 'Left'
       this.timing = Math.round(1000 * (this.swing - this.ideal))
-      this.phase = 'result'
+      this.stopBall()
     }
   }
 
-  private strike(dx: number, dy: number, error: number) {
-    const miss = this.contactError
-    this.quality = miss < 0.37 ? 'Middled' : miss < 0.77 ? 'Clean' : 'Edge'
+  private contact(oldBall: Point) {
+    const before = battingPose(this, this.time - DT)
+    const after = this.pose
+    const test = sweepBlade(oldBall, this.ball, before, after)
+    const error = this.swing - this.ideal
+    if (test.distance < this.closest) {
+      this.closest = test.distance
+      this.offset = { dx: test.offset.x, dy: test.offset.y }
+    }
+    if (!test.hit || Math.abs(error) > this.window) return false
+
+    const { surface, fraction } = test
+    const batVelocity = surfacePoint(after, surface).sub(surfacePoint(before, surface)).divideScalar(DT)
+    const face = before.face.lerp(after.face, fraction).normalize()
+    const incoming = new Vector3().subVectors(this.ball, oldBall).divideScalar(DT)
+    this.contactTime = this.time - (1 - fraction) * DT
+    this.ball = this.path.at(this.contactTime - RUN_UP)
+    const across = surface.x / (blade.width / 2)
+    const along = surface.y / (surface.y < 0 ? blade.sweet : blade.length - blade.sweet)
+    const miss = Math.max(
+      Math.abs(across),
+      Math.abs(along),
+      Math.abs(error) / this.window,
+      this.imbalance * 0.6,
+    )
+    this.contactError = miss
+    this.quality = Math.abs(across) > 0.84 ? 'Edge' : miss < middledLimit ? 'Middled' : 'Clean'
     this.timing = Math.round(error * 1000)
-    this.angle = wrapAngle(this.aim - error * 3 + dx * 2.25)
+
+    // Stroke intent supplies the bearing; an open face and glancing contact
+    // redirect it. Keep a centred hit predictable even for a rearward stroke.
+    const faceTurn = Math.atan2(face.x, face.z)
+    const edge = across ** 3
+    this.angle = wrapAngle(this.aim + 0.16 * faceTurn - error * 3 + 0.52 * edge + 0.04 * incoming.x)
     const { power, lift } = strokes[this.shot!]
-    const speed = (30 + this.delivery.speed * 0.055) * (1 - 0.63 * miss) * power
+    const closing = Math.max(0, -incoming.dot(face))
+    const batSpeed = clamp(batVelocity.dot(face), 0, 19)
+    const transfer = (1 - 0.55 * miss ** 2) * (1 - 0.25 * this.imbalance)
+    const speed = (11 + 0.46 * closing + 1.06 * batSpeed) * power * transfer
+    this.impact = { across, along, speed }
     this.velocity = {
       x: Math.sin(this.angle) * speed,
-      y: clamp(lift + dy * 8 - error * 20, 0.5, 10),
+      y: clamp((lift + 2 * face.y + 1.5 * along - error * 20 + 0.08 * incoming.y) * transfer, 0.5, 11),
       z: Math.cos(this.angle) * speed,
     }
-    this.contactTime = this.time
     this.phase = 'follow'
+    this.follow(this.time - this.contactTime)
+    return true
   }
 
-  private follow() {
+  private follow(dt = DT) {
     const v = this.velocity,
       p = this.ball
-    v.y -= gravity * DT
-    p.x += v.x * DT
-    p.z += v.z * DT
-    p.y += v.y * DT
+    v.y -= gravity * dt
+    p.x += v.x * dt
+    p.z += v.z * dt
+    p.y += v.y * dt
     if (p.y < radius) {
       p.y = radius
       v.y = Math.abs(v.y) * 0.46
@@ -313,7 +357,13 @@ export class Practice {
     if (Math.abs(p.x) >= 4.5 || p.z >= 21 || p.z <= -4) {
       p.x = clamp(p.x, -4.5, 4.5)
       p.z = clamp(p.z, -4, 21)
-      this.phase = 'result'
+      this.stopBall()
     }
+  }
+
+  // A miss or a nearby side net can end the ball well before the hands finish.
+  private stopBall() {
+    this.stopped = true
+    this.phase = this.shot && this.elapsedSwing < swingDelay(this) + finishDuration ? 'follow' : 'result'
   }
 }

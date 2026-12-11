@@ -1,4 +1,5 @@
 import { deliveryEditor } from './editor'
+import { lateralStep } from './batting'
 import { coach, type Review } from './review'
 import {
   cameraAngle,
@@ -136,7 +137,7 @@ export function hud(start: (repeat: boolean) => void, review: (open: boolean) =>
           el('tip').textContent = coach(p)
           el('tick').hidden = !Number.isFinite(ms)
           el('tick').style.left = `${Math.min(99, Math.max(1, 50 + p.timing / 5))}%`
-          el('track').style.setProperty('--zone', `${p.window * 200}%`)
+          el('track').style.setProperty('--zone', `${p.goodTiming * 200}%`)
         }
       }
       if (p.aim !== lastAim || lastSide !== handedness) {
@@ -150,7 +151,7 @@ export function hud(start: (repeat: boolean) => void, review: (open: boolean) =>
       }
       if (p.phase === 'bowling') {
         const stick = el('feet')
-        stick.style.setProperty('--x', `${p.x * handedness * 74}%`)
+        stick.style.setProperty('--x', `${(p.x / lateralStep) * handedness * 26}%`)
         stick.style.setProperty('--y', `${-p.step * 26}%`)
       }
       const call = p.hit
