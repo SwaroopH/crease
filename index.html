@@ -9,6 +9,7 @@
   <body>
     <canvas id="view" aria-label="3D cricket practice lane"></canvas>
     <main>
+      <div id="cue" hidden aria-hidden="true"></div>
       <header>
         <div class="brand">
           <svg viewBox="0 0 60 42" width="57" height="40" fill="currentColor" aria-hidden="true">
@@ -19,6 +20,22 @@
         </div>
         <span class="mode">Practice Nets</span>
         <nav>
+          <label class="camera">
+            <svg viewBox="0 0 24 24"><path d="M3 6h11v12H3zM14 10l7-4v12l-7-4z" /></svg>
+            <select id="camera" aria-label="Camera">
+              <option value="high">High</option>
+              <option value="shoulder">Shoulder</option>
+              <option value="tv">TV</option>
+            </select>
+          </label>
+          <button id="assists" title="Practice assists" aria-label="Practice assists">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 1v4m0 14v4M1 12h4m14 0h4" />
+            </svg>
+            <span>Assists</span>
+          </button>
           <button id="help" title="How to play" aria-label="How to play">
             <svg viewBox="0 0 24 24">
               <path
@@ -58,15 +75,54 @@
             >Random
           </button>
         </div>
-        <div class="row">
-          <label for="speed">Speed</label><strong><output id="value"></output> km/h</strong>
+        <div class="tabs">
+          <button id="custom" aria-pressed="true">Custom</button
+          ><button id="spells" aria-pressed="false">Bowler spells</button>
         </div>
-        <input type="range" id="speed" min="60" max="150" step="5" />
-        <div class="selects">
-          <label>Line<select id="line"></select></label>
-          <label>Length<select id="length"></select></label>
+        <div id="spell-panel" hidden>
+          <label>Bowler<select id="profile"></select></label>
+          <p id="description"></p>
+          <strong id="count"></strong>
         </div>
-        <label class="row marker">Bounce marker<input id="marker" type="checkbox" checked /></label>
+        <div id="custom-panel">
+          <div class="row">
+            <label for="speed">Speed</label><strong><output id="value"></output> km/h</strong>
+          </div>
+          <input type="range" id="speed" min="60" max="150" step="1" />
+          <div class="selects">
+            <label>Line<select id="line"></select></label>
+            <label>Length<select id="length"></select></label>
+          </div>
+          <div class="selects">
+            <label
+              >Movement<select id="style">
+                <option>Pace</option>
+                <option>Swing</option>
+                <option>Seam</option>
+                <option>Spin</option>
+              </select></label
+            >
+            <label
+              >Arm<select id="arm">
+                <option>Right</option>
+                <option>Left</option>
+              </select></label
+            >
+          </div>
+          <div id="movement-panel" hidden>
+            <div class="row"><label for="movement">Deviation</label><strong id="amount"></strong></div>
+            <input id="movement" type="range" min="-40" max="40" value="-15" />
+          </div>
+          <details>
+            <summary>Fine-tune line &amp; length</summary>
+            <label class="row"
+              >Line (cm, − off / + leg)<input id="lineCm" type="number" min="-55" max="55"
+            /></label>
+            <label class="row"
+              >Bounce from stumps (cm)<input id="lengthCm" type="number" min="260" max="920"
+            /></label>
+          </details>
+        </div>
       </section>
       <button id="adjust">Delivery</button>
       <div id="feet" aria-label="Footwork"><span></span></div>
@@ -88,7 +144,20 @@
         <div id="direction">Straight</div>
       </div>
       <div id="center">
-        <div id="report" role="status"><b id="quality"></b><span id="feedback"></span></div>
+        <div id="report" role="status">
+          <div class="row">
+            <b id="quality"></b><span id="feedback"></span>
+            <button id="replay">
+              <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6M10 9l5 3-5 3z" /></svg>Replay
+            </button>
+          </div>
+          <div class="row" id="timing">
+            <span>Early</span>
+            <div id="track"><i id="tick"></i></div>
+            <span>Late</span>
+          </div>
+          <div id="tip"></div>
+        </div>
         <div class="actions">
           <button id="repeat">
             <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6" /></svg>Repeat ball
@@ -114,29 +183,46 @@
         </div>
       </div>
       <div id="live"><b id="pace"></b><span id="call"></span></div>
+      <section id="review" aria-label="Slow-motion replay">
+        <strong>Replay · ¼×</strong>
+        <button id="pause">Pause</button>
+        <button id="compare" aria-pressed="true">Ghost</button>
+        <button id="back">Back</button>
+      </section>
+      <dialog id="options" aria-labelledby="options-title">
+        <h2 id="options-title">Practice assists</h2>
+        <p>Changes apply to the next ball, including retries.</p>
+        <label class="row marker">Swing timing ring<input id="ring" type="checkbox" checked /></label>
+        <label class="row marker">Bounce marker<input id="marker" type="checkbox" /></label>
+        <label class="row marker">Line up automatically<input id="lateral" type="checkbox" /></label>
+        <label class="row marker">Choose front or back foot<input id="stride" type="checkbox" /></label>
+        <label class="row marker">Wider timing window<input id="wide" type="checkbox" /></label>
+        <label class="row marker">Slow delivery to 65%<input id="slow" type="checkbox" /></label>
+        <form method="dialog"><button class="done">Done</button></form>
+      </dialog>
       <dialog aria-labelledby="guide">
         <button id="close" aria-label="Close">
           <svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></svg>
         </button>
         <h2 id="guide">How to play</h2>
         <p>
-          Start with a good length on middle. Keep your feet still, aim straight and swing just after the
-          bounce at 90 km/h.
+          Start with a good length on middle. Aim straight and swing when the green ring closes around the
+          ball.
         </p>
         <h3>1. Move your feet</h3>
         <p>
-          Hold W for a full ball, S for a short one. A and D move across the crease. On touch, hold the left
-          pad in the same directions.
+          Drag the left pad to plant your feet. Drag again to adjust, or tap its center to reset. You can also
+          hold W for a full ball, S for a short one, and A or D to move across.
         </p>
         <h3>2. Pick your shot</h3>
         <p>
-          Move your mouse left for cover or right for leg side. On touch, drag the right dial to aim. The
-          arrow shows your intended direction.
+          Drag the right dial or move the mouse over the pitch. Aim right for cover from behind the batter,
+          left in TV view. You can still adjust your stance while aiming.
         </p>
         <h3>3. Time your swing</h3>
         <p>
-          Click the pitch or lift your aiming thumb slightly before the ball arrives. You get one swing.
-          Repeat a ball to improve your timing, or choose Random to change the delivery.
+          Release the dial or click the pitch as the ring closes. You get one swing. Repeat the ball or review
+          it in slow motion. A cyan ghost shows a reference shot when one is available.
         </p>
         <button id="done">Got it</button>
       </dialog>

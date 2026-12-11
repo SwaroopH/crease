@@ -1,48 +1,44 @@
-import {
-  defaultBall,
-  direction,
-  lengths,
-  lines,
-  randomBall,
-  type Delivery,
-  type Practice,
-} from './simulation'
+import { deliveryEditor } from './editor'
+import { coach, type Review } from './review'
+import { defaultAssists, type Assists, direction, type Delivery, type Practice } from './simulation'
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 
-export function hud(start: (repeat: boolean) => void) {
+export function hud(start: (repeat: boolean) => void, review: (open: boolean) => void) {
   const main = document.querySelector('main')!
-  const speed = el<HTMLInputElement>('speed'),
-    line = el<HTMLSelectElement>('line'),
-    length = el<HTMLSelectElement>('length')
-  for (const name of Object.keys(lines)) line.add(new Option(name))
-  for (const name of Object.keys(lengths)) length.add(new Option(name))
-  const settings = (): Delivery => ({
-    speed: +speed.value,
-    line: line.value as Delivery['line'],
-    length: length.value as Delivery['length'],
-  })
-  const update = () => {
-    el('value').textContent = speed.value
-    speed.style.setProperty('--fill', `${(+speed.value - 60) / 0.9}%`)
-  }
-  function configure(d: Delivery) {
-    speed.value = String(d.speed)
-    line.value = d.line
-    length.value = d.length
-    update()
-  }
-  configure(defaultBall)
-  speed.oninput = update
-  line.onchange = length.onchange = () => {
-    line.blur()
-    length.blur()
-  }
-  el('shuffle').onclick = () => configure(randomBall())
+  const editor = deliveryEditor()
   el('bowl').onclick = () => start(false)
   el('repeat').onclick = () => start(true)
   el('adjust').onclick = () => main.classList.toggle('editing')
-  const dialog = document.querySelector('dialog')!
+  let frozen = false,
+    compare = true
+  el('replay').onclick = () => {
+    main.classList.remove('editing')
+    frozen = false
+    review(true)
+  }
+  el('back').onclick = () => review(false)
+  el('pause').onclick = () => {
+    if (el('pause').textContent === 'Restart') {
+      frozen = false
+      review(true)
+    } else frozen = !frozen
+  }
+  el('compare').onclick = () => {
+    compare = !compare
+    el('compare').setAttribute('aria-pressed', String(compare))
+  }
+  const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby=guide]')!
+  const options = el<HTMLDialogElement>('options')
+  const assists = { ...defaultAssists }
+  for (const key of Object.keys(assists) as (keyof Assists)[]) {
+    const toggle = el<HTMLInputElement>(key)
+    toggle.checked = assists[key]
+    toggle.onchange = () => {
+      assists[key] = toggle.checked
+    }
+  }
+  el('assists').onclick = () => options.showModal()
   el('help').onclick = () => dialog.showModal()
   el('close').onclick = el('done').onclick = () => dialog.close()
   const expand = el('expand')
@@ -85,13 +81,21 @@ export function hud(start: (repeat: boolean) => void) {
   }
   let phase = '',
     lastAim = Infinity,
+    lastSide = 0,
     lastCall = ''
   return {
-    settings,
-    configure,
+    editor,
     sound,
-    dialog,
-    marker: el<HTMLInputElement>('marker'),
+    assists,
+    get comparing() {
+      return compare
+    },
+    get frozen() {
+      return frozen
+    },
+    get paused() {
+      return dialog.open || options.open
+    },
     begin(d: Delivery) {
       if (window.AudioContext) {
         audio ??= new AudioContext()
@@ -101,9 +105,15 @@ export function hud(start: (repeat: boolean) => void) {
       el('pace').textContent = `${d.speed} km/h`
       phase = ''
     },
-    show(p: Practice) {
-      if (p.phase !== phase) {
-        phase = p.phase
+    show(p: Practice, handedness: number, playback?: Review) {
+      const current = playback ? 'review' : p.phase
+      if (playback) {
+        el('compare').hidden = !playback.ghost
+        const text = p.phase === 'result' ? 'Restart' : frozen ? 'Resume' : 'Pause'
+        if (el('pause').textContent !== text) el('pause').textContent = text
+      }
+      if (current !== phase) {
+        phase = current
         main.dataset.phase = phase
         if (phase === 'result') {
           el('action').textContent = 'Next ball'
@@ -115,12 +125,22 @@ export function hud(start: (repeat: boolean) => void) {
               : `${ms} ms ${p.timing < 0 ? 'early' : 'late'}`
           el('quality').textContent = p.quality
           el('feedback').textContent = `${timing}${p.hit ? ` · ${direction(p.angle)}` : ''}`
+          el('tip').textContent = coach(p)
+          el('tick').hidden = !Number.isFinite(ms)
+          el('tick').style.left = `${Math.min(99, Math.max(1, 50 + p.timing / 5))}%`
+          el('track').style.setProperty('--zone', `${p.window * 200}%`)
         }
       }
-      if (p.aim !== lastAim) {
-        lastAim = p.aim
-        el('needle').setAttribute('transform', `rotate(${(p.aim * 180) / Math.PI} 60 60)`)
+      if (p.aim * handedness !== lastAim || lastSide !== handedness) {
+        lastSide = handedness
+        lastAim = p.aim * handedness
+        el('needle').setAttribute('transform', `rotate(${(lastAim * 180) / Math.PI} 60 60)`)
         el('direction').textContent = direction(p.aim)
+      }
+      if (p.phase === 'bowling') {
+        const stick = el('feet')
+        stick.style.setProperty('--x', `${p.x * handedness * 74}%`)
+        stick.style.setProperty('--y', `${-p.step * 26}%`)
       }
       const call = p.hit
         ? 'Contact'

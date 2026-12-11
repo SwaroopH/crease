@@ -107,12 +107,17 @@ function lane(scene: T.Scene) {
   const back = mesh.clone()
   back.map = backMap
   back.opacity = 0.4
-  part(scene, plane, back, 0, 2.5, -4, 9, 5).castShadow = false
-  box(props, frame, 0, 5, -4, 9, 0.038, 0.038)
-  box(props, '#f2efdb', 0, 1.36, -4.15, 4.6, 2.72, 0.1)
-  for (let i = -11; i <= 11; i++) box(props, white, i * 0.2, 1.36, -4.07, 0.18, 2.71, 0.06)
+  const screen = new T.Group()
+  const backstop = new T.Group()
+  box(backstop, frame, 0, 5, -4, 9, 0.038, 0.038)
+  box(screen, '#f2efdb', 0, 1.36, -4.15, 4.6, 2.72, 0.1)
+  for (let i = -11; i <= 11; i++) box(screen, white, i * 0.2, 1.36, -4.07, 0.18, 2.71, 0.06)
+  const ends = new T.Group()
+  batch(screen, ends, false)
+  part(backstop, plane, back, 0, 2.5, -4, 9, 5).castShadow = false
+  scene.add(ends, backstop)
   batch(props, scene, true)
-  return bails
+  return { bails, ends, backstop }
 }
 
 function clubhouse(group: T.Group) {
@@ -203,11 +208,14 @@ function background(scene: T.Scene) {
   }
   for (let x = -30; x <= 30; x += 0.38) box(scenery, white, x, 0.54, -6, 0.25, 1.08, 0.08)
   for (const y of [0.21, 0.81]) box(scenery, white, 0, y, -6, 60, 0.08, 0.13)
-  batch(scenery, scene, false)
+  const backdrop = new T.Group()
+  batch(scenery, backdrop, false)
+  scene.add(backdrop)
+  return backdrop
 }
 
 export function ground(scene: T.Scene) {
-  background(scene)
+  const backdrop = background(scene)
   scene.add(new T.HemisphereLight(0xe3f3ff, 0xffe7ce, 1.35))
   const sun = new T.DirectionalLight(0xfff4dd, 2.74)
   sun.position.set(12, 11, 15)
@@ -218,5 +226,15 @@ export function ground(scene: T.Scene) {
   sun.shadow.normalBias = 0.016
   sun.shadow.bias = -0.00016
   scene.add(sun, sun.target)
-  return lane(scene)
+  const { bails, ends, backstop } = lane(scene)
+  return {
+    bails,
+    orient(tv: boolean) {
+      backstop.position.z = tv ? 0 : 25
+      for (const end of [ends, backdrop]) {
+        end.rotation.y = tv ? 0 : Math.PI
+        end.position.z = tv ? 0 : 20.12
+      }
+    },
+  }
 }

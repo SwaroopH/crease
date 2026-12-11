@@ -4,16 +4,24 @@ import { batter, bowler } from './players'
 import { oval, part } from './models'
 import { clamp, type Practice } from './simulation'
 
+export type View = 'high' | 'shoulder' | 'tv'
+
 export class Lane {
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(25, 1, 0.05, 140)
   renderer: T.WebGLRenderer
-  bails = ground(this.scene)
+  ground = ground(this.scene)
+  view: View = 'high'
+  get handedness() {
+    return this.view === 'tv' ? 1 : -1
+  }
   bowl = bowler(this.scene)
   bat = batter(this.scene)
+  ghostRoot = new T.Group()
+  poseGhost = batter(this.ghostRoot, true)
   ball = oval(
     this.scene,
-    new T.MeshStandardMaterial({ color: '#e80c21', emissive: '#790b12', roughness: 0.46 }),
+    new T.MeshStandardMaterial({ color: '#e80c21', emissive: '#790b12', roughness: 0.46, depthTest: false }),
     0,
     0,
     0,
@@ -32,14 +40,19 @@ export class Lane {
     0.085,
   )
   marker = new T.Group()
+  private cue = document.getElementById('cue')!
+  private projected = new T.Vector3()
   base = new T.Vector3()
   target = new T.Vector3()
   constructor(canvas: HTMLCanvasElement) {
+    // Keep the ball readable even when it crosses the batter's silhouette.
+    this.ball.renderOrder = 8
     this.ball.castShadow = this.shadow.castShadow = false
     const seam = part(this.ball, new T.TorusGeometry(1, 0.028, 5, 32), '#ffcfb9', 0, 0, 0)
     seam.rotation.y = 1.34
+    seam.renderOrder = 9
     seam.castShadow = false
-    this.scene.add(this.marker)
+    this.scene.add(this.marker, this.ghostRoot)
     for (const [inner, outer, opacity] of [
       [0, 0.29, 0.26],
       [0.28, 0.33, 1],
@@ -72,36 +85,78 @@ export class Lane {
     const scale = Math.min(devicePixelRatio, Math.sqrt(2200000 / (w * h)))
     this.renderer.setSize(w * scale, h * scale, false)
     this.camera.aspect = w / h
-    const narrow = w / h < 0.8
-    this.camera.fov = narrow ? 29 : 25
-    this.base.set(0, 2.78, narrow ? 32.6 : 31.85)
-    this.target.set(0, 0, narrow ? 8.6 : 7.5)
+    this.setView(this.view)
+  }
+
+  setView(view: View) {
+    this.view = view
+    this.ground.orient(view === 'tv')
+    const narrow = this.camera.aspect < 0.8
+    if (view === 'tv') {
+      this.camera.fov = narrow ? 29 : 25
+      this.base.set(0, 2.78, narrow ? 32.6 : 31.85)
+      this.target.set(0, 0, narrow ? 8.6 : 7.5)
+    } else if (view === 'shoulder') {
+      this.camera.fov = narrow ? 52 : 43
+      this.base.set(narrow ? -0.72 : -1.18, 2.18, -3.55)
+      this.target.set(0.42, 0.48, 4.25)
+    } else {
+      this.camera.fov = narrow ? 40 : 34
+      this.base.set(0, 4.1, -8.6)
+      this.target.set(0, 0, 7.6)
+    }
     this.camera.updateProjectionMatrix()
   }
 
-  draw(p: Practice, showMarker: boolean, now: number) {
+  draw(p: Practice, showMarker: boolean, now: number, ghost?: Practice) {
     const { camera, base, target } = this
-    this.bowl(p, now, camera.aspect)
-    this.bat(p, now)
+    const animationTime = p.phase === 'ready' ? now : p.time
+    this.bowl(p, animationTime, camera.aspect)
+    this.bat(p, animationTime)
+    this.ghostRoot.visible = !!ghost
+    if (ghost) this.poseGhost(ghost, animationTime)
     const spot = p.path.at(p.path.bounce)
     this.marker.position.set(spot.x, 0.012, spot.z)
     this.marker.visible = showMarker && p.flight < p.path.bounce
-    this.bails.visible = p.quality !== 'Bowled'
+    this.ground.bails.visible = p.quality !== 'Bowled'
     const { x, y, z } = p.ball
     this.ball.visible = this.shadow.visible = p.flight >= 0
     this.ball.position.set(x, y, z)
     this.ball.rotation.set(p.flight * 12, 0.21, Math.PI / 3)
     this.shadow.position.set(x, 0.016, z)
-    this.ball.scale.setScalar(Math.max(0.058, (base.z - z) * 0.0033))
     camera.position.copy(base)
     camera.lookAt(target)
     if (p.hit) {
-      const f = clamp((p.time - p.contactTime) / 0.24, 0, 1)
+      const tv = this.view === 'tv'
+      const f = clamp((p.time - p.contactTime) / (tv ? 0.21 : 0.13), 0, 1)
       const blend = f * f * (3 - 2 * f)
-      camera.position.z -= Math.min(14, 21 - z) * blend
-      camera.position.y += 0.9 * blend
+      if (tv) camera.position.z -= Math.min(14, 21 - z) * blend
+      else {
+        camera.position.z += clamp(z - 4, 0, 14) * blend
+        camera.position.x += x * 0.52 * blend
+      }
+      camera.position.y += (tv ? 0.9 : 1.6) * blend
       camera.lookAt(x * blend, y * blend, target.z + (z - target.z) * blend)
     }
+    const size = camera.position.distanceTo(this.ball.position) * Math.tan((camera.fov * Math.PI) / 360)
+    this.ball.scale.setScalar(Math.max(0.053, size * 0.015))
     this.renderer.render(this.scene, this.camera)
+    const remaining = p.cueRemaining
+    this.cue.hidden = !(
+      p.assists.ring &&
+      p.phase === 'bowling' &&
+      p.flight >= 0 &&
+      remaining >= -0.1 &&
+      !Number.isFinite(p.swing)
+    )
+    if (!this.cue.hidden) {
+      const pos = this.projected.copy(this.ball.position).project(camera)
+      const radius = Math.max(9, (innerHeight * this.ball.scale.x) / (2 * size) + 4)
+      this.cue.style.left = `${(pos.x + 1) * 50}%`
+      this.cue.style.top = `${(1 - pos.y) * 50}%`
+      this.cue.style.width = `${2 * radius}px`
+      this.cue.style.setProperty('--gap', `${-clamp(remaining / 0.58, 0, 1) * 42}px`)
+      this.cue.classList.toggle('now', remaining <= 0.025)
+    }
   }
 }

@@ -8,7 +8,7 @@ export function controls(
   const keys = new Set<string>()
   const stick = document.querySelector<HTMLElement>('#feet')!
   const aim = document.querySelector<HTMLElement>('#aim')!
-  const dialog = document.querySelector('dialog')!
+  const paused = () => !!document.querySelector('dialog[open]')
   let footId: number | undefined, batId: number | undefined
   let move = 0,
     step = 0,
@@ -21,7 +21,7 @@ export function controls(
     send({ move, step }, time)
   }
   function keyboard(e: KeyboardEvent) {
-    if (dialog.open || e.target instanceof HTMLSelectElement) return
+    if (e.type === 'keydown' && (paused() || e.target instanceof HTMLSelectElement)) return
     if (e.code === 'Space') {
       e.preventDefault()
       if (e.type === 'keydown' && !e.repeat) next()
@@ -35,7 +35,7 @@ export function controls(
   window.addEventListener('keydown', keyboard)
   window.addEventListener('keyup', keyboard)
   canvas.onpointermove = (e) => {
-    if (e.pointerType !== 'mouse' || dialog.open) return
+    if (e.pointerType !== 'mouse' || paused() || footId !== undefined || batId !== undefined) return
     angle = clamp((e.clientX / innerWidth - 0.5) * 4, -1.55, 1.55)
     send({ aim: angle }, e.timeStamp)
   }
@@ -52,21 +52,27 @@ export function controls(
       e.timeStamp,
     )
   }
+  let previousMove = 0,
+    previousStep = 0
   stick.onpointerdown = (e) => {
-    if (footId !== undefined) return
+    if (footId !== undefined || e.button !== 0) return
+    previousMove = move
+    previousStep = step
     footId = e.pointerId
     stick.setPointerCapture(footId)
     feet(e)
   }
   stick.onpointermove = feet
-  stick.onlostpointercapture =
-    stick.onpointercancel =
-    stick.onpointerup =
-      (e) => {
-        if (e.pointerId !== footId) return
-        footId = undefined
-        footwork(0, 0, e.timeStamp)
-      }
+  stick.onpointerup = (e) => {
+    if (e.pointerId !== footId) return
+    feet(e)
+    footId = undefined
+  }
+  stick.onlostpointercapture = stick.onpointercancel = (e) => {
+    if (e.pointerId !== footId) return
+    footId = undefined
+    footwork(previousMove, previousStep, e.timeStamp)
+  }
   const target = (e: PointerEvent) => {
     if (e.pointerId !== batId) return
     const r = aim.getBoundingClientRect()
@@ -74,7 +80,7 @@ export function controls(
     send({ aim: angle }, e.timeStamp)
   }
   aim.onpointerdown = (e) => {
-    if (batId !== undefined) return
+    if (batId !== undefined || e.button !== 0) return
     batId = e.pointerId
     aim.setPointerCapture(batId)
     target(e)
@@ -93,5 +99,11 @@ export function controls(
     keys.clear()
     footwork(0, 0, performance.now())
   })
-  return () => ({ move, step, aim: angle })
+  return {
+    held: () => ({ move, step, aim: angle }),
+    reset() {
+      footId = batId = undefined
+      if (!keys.size) footwork(0, 0, performance.now())
+    },
+  }
 }

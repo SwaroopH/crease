@@ -90,6 +90,22 @@ function torso(parent: T.Group, batter: boolean) {
   oval(head, skin, 0, 0, 0, 0.112, 0.146, 0.124)
   for (const s of [-1, 1]) oval(head, skin, 0.108 * s, -0.008, 0, 0.024, 0.037, 0.024)
   if (batter) {
+    const number = texture(256, 256, (c) => {
+      c.fillStyle = '#fff'
+      c.font = '900 158px sans-serif'
+      c.textAlign = 'center'
+      c.fillText('07', 128, 185)
+      c.fillStyle = '#c2fc43'
+      c.fillRect(78, 28, 100, 8)
+    })
+    part(
+      body,
+      new T.PlaneGeometry(0.32, 0.32),
+      new T.MeshBasicMaterial({ map: number, alphaTest: 0.5 }),
+      0,
+      0.31,
+      -0.15,
+    ).rotation.y = Math.PI
     oval(head, kit, 0, 0.06, 0, 0.145, 0.131, 0.157)
     oval(head, kit, 0, 0.04, 0.114, 0.146, 0.023, 0.117)
     box(head, stripe, 0, 0.09, 0.149, 0.04, 0.037, 0.007)
@@ -150,33 +166,49 @@ export function bowler(scene: T.Scene) {
   const held = oval(root, '#df1727', 0, 0, 0, 0.051, 0.051, 0.051)
   part(held, new T.TorusGeometry(1, 0.053, 5, 24), white, 0, 0, 0).rotation.y = 1.31
   return (p: Practice, idle: number, aspect: number) => {
+    const spin = p.delivery.style === 'Spin'
+    const seam = p.delivery.style === 'Seam'
+    const side = p.delivery.leftArm ? -1 : 1
+    const release = p.path.release
     const run = clamp(p.time / RUN_UP, 0, 1)
     const follow = clamp(p.flight / 0.48, 0, 1)
-    const drive = clamp((run - 0.72) / 0.28, 0, 1)
-    const stride = Math.sin(run * Math.PI * 4) * Math.min(run * 6, 1)
+    const windup = spin ? 0.38 : seam ? 0.31 : 0.28
+    const drive = clamp((run - 1 + windup) / windup, 0, 1)
+    const stride = Math.sin(run * Math.PI * (spin ? 2 : 4)) * Math.min(run * 6, 1)
     const start = aspect < 0.8 ? -0.76 : -clamp((aspect - 1) * 1.38 + 0.7, 0.72, 1.39)
-    root.position.set(start + (-1.01 - start) * run - follow * 0.48, 0, 20.64 - 1.74 * run - 1.46 * follow)
+    root.position.set(
+      side * start * (1 - run) + (release.x - side * 0.325) * run - side * follow * 0.48,
+      0,
+      release.z + (spin ? 0.94 : 1.74) * (1 - run) - (spin ? 0.61 : 1.46) * follow,
+    )
     const h = 0.955 + Math.abs(stride) * 0.034 + Math.sin(idle * 2.2) * 0.006
     body.position.set(0, h, 0)
     body.rotation.x = -0.08 - 0.14 * run - 0.31 * follow
-    body.rotation.y = 0.11 * (1 - run) + stride * 0.27
+    body.rotation.y =
+      side * (0.11 * (1 - run) + stride * 0.27 + (spin ? 0.48 : 0.12) * Math.sin(drive * Math.PI))
     for (const [i, s] of [-1, 1].entries()) {
       const walk = stride * s
       const ankle = v(s * 0.17, 0.1 + Math.max(0, walk) * 0.19, 0.136 * s + walk * 0.33 - follow * s * 0.1)
       legs[i](v(0.095 * s, h, 0), v(0.15 * s, 0.51 + Math.max(0, walk) * 0.2, walk * 0.14 - 0.07), ankle)
       const shoulder = v(0.224 * s, h + 0.49, -0.05 - 0.21 * follow)
-      const angle = s === 1 ? drive * Math.PI + follow * 2.6 : drive * 1.3 - follow * 1.65
+      const angle = s === side ? drive * Math.PI + follow * 2.6 : drive * 1.3 - follow * 1.65
       const lift = angle + walk * 0.8
       const elbow = shoulder.clone().add(v(s * 0.075, -0.31 * Math.cos(lift), 0.31 * Math.sin(lift) + 0.075))
       const hand = elbow.clone().add(v(s * 0.026, -0.326 * Math.cos(lift), 0.326 * Math.sin(lift) - 0.09))
+      if (s === side) {
+        const gather = clamp(1 - Math.abs(p.flight) / 0.12, 0, 1)
+        const wrist = spin ? 0.2 : seam ? 0.025 : p.delivery.style === 'Swing' ? 0.11 : 0
+        hand.x += s * wrist * Math.sin(drive * Math.PI)
+        hand.lerp(v(release.x, release.y, release.z).sub(root.position), gather)
+      }
       arms[i](shoulder, elbow, hand)
-      if (s === 1) held.position.copy(hand).add(v(0.028, -0.03, 0.047))
+      if (s === side) held.position.copy(hand).addScaledVector(v(0.028 * side, -0.03, 0.047), 1 - drive)
     }
     held.visible = p.flight < 0
   }
 }
 
-export function batter(scene: T.Scene) {
+export function batter(scene: T.Object3D, ghost = false) {
   const root = new T.Group()
   scene.add(root)
   const body = torso(root, true)
@@ -189,6 +221,23 @@ export function batter(scene: T.Scene) {
   pole(bat, '#ff4625', 0, 0.742, 0, 0.025, 0.26)
   box(bat, '#e94620', 0, 0.39, 0.03, 0.093, 0.18, 0.012)
   box(bat, white, 0, 0.405, 0.04, 0.068, 0.035, 0.005)
+  if (ghost) {
+    const material = new T.MeshBasicMaterial({
+      color: '#62fff5',
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      depthTest: false,
+    })
+    const highlight = material.clone()
+    highlight.opacity = 0.62
+    root.traverse((obj) => {
+      if (!(obj instanceof T.Mesh)) return
+      obj.castShadow = false
+      obj.material = obj.parent === bat ? highlight : material
+      obj.renderOrder = 2
+    })
+  }
   return (p: Practice, idle: number) => {
     const { x, step } = p
     const swing = clamp(p.elapsedSwing / BAT_DELAY, 0, 1)
