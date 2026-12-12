@@ -23,6 +23,7 @@ import {
   swingDelay,
 } from '../src/batting.ts'
 import { sweepBlade } from '../src/impact.ts'
+import { potentialRuns, projectShot } from '../src/outfield.ts'
 import { Spell, profiles } from '../src/bowling.ts'
 import { Review, coach, replay } from '../src/review.ts'
 
@@ -248,6 +249,32 @@ for (const shot of [{}, cover, pull, { length: 'Full', line: 'Leg', style: 'Spin
   )
 }
 const loftDrive = play({ loft: true })
+check(drive.travelled > 19 && drive.travelled < 20, 'Distance must start at contact and stop at the far net')
+check(loftDrive.travelled > drive.travelled, 'In-net distance ignored the arc of the ball')
+check(miss.travelled === 0 && projectShot(miss).runs === 0, 'Miss counted as a shot')
+check(pose.travelled < 8 && projectShot(pose).range > 20, 'Side net limited projected range')
+check(projectShot(soft).runs === 1 && projectShot(hard).runs === 4, 'Grounded drive range ignored power')
+const four = projectShot(loftDrive)
+check(four.carry < 70 && four.range >= 70 && four.runs === 4, 'Ball bounced before crossing the rope')
+const six = play({ loft: true, power: 100 })
+check(projectShot(six).carry > 70 && projectShot(six).runs === 6, 'Full-power loft did not clear the rope')
+const sixReplay = replay(six)
+sixReplay.advance(5)
+check(
+  six.travelled === sixReplay.travelled && projectShot(six).range === projectShot(sixReplay).range,
+  'Replay changed shot distances',
+)
+for (const [distance, runs] of [
+  [9.99, 0],
+  [10, 1],
+  [30, 2],
+  [50, 3],
+  [69.99, 3],
+  [70, 4],
+]) {
+  check(potentialRuns(0, distance) === runs, `Incorrect run estimate at ${distance} m`)
+}
+check(potentialRuns(69.99, 75) === 4 && potentialRuns(70, 75) === 6, 'Boundary used rounded carry')
 check(
   play({ loft: true, offset: -0.02 }).impact.launch > loftDrive.impact.launch &&
     play({ loft: true, offset: 0.02 }).impact.launch < loftDrive.impact.launch,

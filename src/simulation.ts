@@ -59,7 +59,7 @@ export function playTime(seconds: number, slow: boolean) {
 export const DT = 1 / 240
 const middledLimit = 0.37
 const radius = ballRadius
-const gravity = 9.81
+export const gravity = 9.81
 export const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 export function randomBall(): Delivery {
@@ -188,6 +188,7 @@ export class Practice {
   angle = 0
   timing = 0
   contactTime = 0
+  travelled = 0
   closestTime = 0
   readonly history: Action[] = []
   offset: { dx: number; dy: number } | null = null
@@ -382,6 +383,7 @@ export class Practice {
   private follow(dt = DT) {
     const v = this.velocity,
       p = this.ball
+    const { x, y, z } = p
     v.y -= gravity * dt
     p.x += v.x * dt
     p.z += v.z * dt
@@ -390,11 +392,14 @@ export class Practice {
       p.y = radius
       v.y = Math.abs(v.y) * 0.46
     }
-    if (Math.abs(p.x) >= 4.5 || p.z >= 21 || p.z <= -4) {
+    const atNet = Math.abs(p.x) >= 4.5 || p.z >= 21 || p.z <= -4
+    if (atNet) {
       p.x = clamp(p.x, -4.5, 4.5)
       p.z = clamp(p.z, -4, 21)
-      this.stopBall()
     }
+    // Count the ball's path after impact, including the arc and bounces.
+    this.travelled += Math.hypot(p.x - x, p.y - y, p.z - z)
+    if (atNet) this.stopBall()
   }
 
   // A miss or a nearby side net can end the ball well before the hands finish.

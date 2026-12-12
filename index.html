@@ -172,6 +172,12 @@
               <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6M10 9l5 3-5 3z" /></svg>Replay
             </button>
           </div>
+          <div id="shot-distance" hidden>
+            <span>In nets<strong id="travelled"></strong></span>
+            <span>Est. carry<strong id="carry"></strong></span>
+            <span>Est. range<strong id="range"></strong></span>
+            <span>Potential runs<strong id="runs"></strong></span>
+          </div>
           <div id="shot-stats" hidden></div>
           <div class="row" id="timing">
             <span>Early</span>
@@ -266,6 +272,12 @@
           Release the mouse or dial as the timing ring closes. In fixed mode, click the pitch instead. You get
           one swing. Replay defaults to Side-on. Choose Contact to freeze a hit or Closest to see where you
           missed. A cyan ghost shows a reference shot when one is available.
+        </p>
+        <h3>5. Read the result</h3>
+        <p>
+          In nets measures the flight and bounces from the bat. On an open field, carry estimates the distance
+          to the first bounce and range includes the roll. Clear 70 m on the full for six or reach it after
+          bouncing for four. Shorter shots estimate 0–3 runs without fielders.
         </p>
         <button id="done">Got it</button>
       </dialog>

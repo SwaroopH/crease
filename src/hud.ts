@@ -1,5 +1,6 @@
 import { deliveryEditor } from './editor'
 import { lateralStep } from './batting'
+import { projectShot } from './outfield'
 import { coach, type Review } from './review'
 import { settings } from './settings'
 import {
@@ -12,6 +13,18 @@ import {
 } from './simulation'
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
+
+function showDistance(p: Practice) {
+  el('shot-distance').hidden = !p.hit
+  if (!p.hit) return
+  const { carry, range, runs } = projectShot(p)
+  // Round estimates down so a ball just short of the rope never reads 70 m.
+  const estimate = (metres: number) => `${Math.floor(metres * 10) / 10} m`
+  el('travelled').textContent = `${p.travelled.toFixed(1)} m`
+  el('carry').textContent = estimate(carry)
+  el('range').textContent = estimate(range)
+  el('runs').textContent = String(runs)
+}
 
 export function hud(
   start: (repeat: boolean) => void,
@@ -133,6 +146,7 @@ export function hud(
     },
     show(p: Practice, handedness: number, playback?: Review) {
       const current = playback ? 'review' : p.phase
+      if (current === 'follow' && p.hit) el('pace').textContent = `${p.travelled.toFixed(1)} m`
       const locked = !!playback || (p.phase !== 'result' && Number.isFinite(p.swing))
       if (power.disabled !== locked) power.disabled = loft.disabled = locked
       if (playback) {
@@ -155,7 +169,8 @@ export function hud(
               : `${ms} ms ${p.timing < 0 ? 'early' : 'late'}`
           el('quality').textContent = p.quality
           el('stroke').textContent = p.hit ? p.shot : ''
-          el('feedback').textContent = `${timing}${p.hit ? ` · ${direction(p.angle)}` : ''}`
+          el('feedback').textContent = `${timing} · ${p.hit ? direction(p.angle) : '0 runs'}`
+          showDistance(p)
           const stats = el('shot-stats')
           stats.hidden = !Number.isFinite(p.swing)
           const exit = p.impact

@@ -535,8 +535,30 @@ kbd {
 #power:disabled {
   cursor: default;
 }
-#shot-stats {
+#shot-distance:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1.25fr;
+  margin-top: 6px;
+  padding: 7px 0;
+  border-block: var(--line);
+  color: #c7d4d0;
+  text-align: center;
+  font-size: 11px;
+}
+#shot-distance span + span {
+  border-left: var(--line);
+}
+#shot-distance strong {
+  display: block;
+  color: white;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+#shot-distance #runs {
   color: var(--lime);
+}
+#shot-stats {
+  color: #dce9e7;
   text-wrap: balance;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -1061,6 +1083,10 @@ main[data-phase='bowling'] #feet:after {
   }
 }
 @media (max-height: 480px) {
+  #shot-distance:not([hidden]) {
+    padding: 3px 0;
+    margin-top: 2px;
+  }
   #settings {
     top: 12px;
     bottom: auto;

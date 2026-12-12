@@ -2,7 +2,7 @@
 
 Read the ball from behind the batter, move your feet and time your swing. Face a varied bowling spell or fine-tune a single delivery, then review your technique in slow motion.
 
-Crease runs in the browser using TypeScript, Three.js and WebGL 2. It’s a solo practice game, without innings, fielders or scoring.
+Crease runs in the browser using TypeScript, Three.js and WebGL 2. It’s a solo practice game that estimates runs for each shot, without fielders or an innings total.
 
 ## Run locally
 
@@ -53,6 +53,12 @@ Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, 
 
 The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, power, exit speed, launch angle, contact quality, early/late timing and one coaching tip. A negative angle means the ball left the bat toward the ground.
 
+After contact, the speed display switches to metres travelled. The report separates that measurement from the open-field estimates:
+
+- **In nets** follows the ball’s actual path from the bat to the net, including its arc and bounces.
+- **Est. carry** is the horizontal distance to the first bounce on an open field. **Est. range** includes the roll. Both use the ball’s exit speed, launch angle and contact height, with air and grass resistance.
+- **Potential runs** assumes a 70 m boundary in every direction. Reaching the rope on the full gives six; reaching it after a bounce gives four. Shorter shots earn an estimated one, two or three runs at 10, 30 and 50 m respectively. Anything shorter or missed counts as zero.
+
 Choose **Replay** to watch at quarter speed. The default **Side-on** camera shows your footwork and bat path through the finish. Select **Contact** to freeze the first touch of the ball or **Closest** to inspect a missed swing. You can switch cameras while paused and toggle **Ghost** to compare against a simulated reference shot when available. **Back** restores your live camera and the same result without consuming a ball.
 
 The green timing band shows the swing-start range for a middled shot. Timing alone doesn't guarantee one: the ball has to meet the moving blade near its sweet spot. Edges deflect and toe hits lose pace. A miss is measured at the ball's closest approach to the bat, so the tip can distinguish timing from footwork or alignment.
@@ -72,6 +78,7 @@ The [simulation tests](tests/practice.test.mjs) cover ball movement, footwork, a
 - [src/main.ts](src/main.ts) — game loop, pauses and retries
 - [src/settings.ts](src/settings.ts) — local preference storage and validation
 - [src/simulation.ts](src/simulation.ts) — fixed-step ball flight, swing timing and shot outcomes
+- [src/outfield.ts](src/outfield.ts) — projected carry, range and potential runs
 - [src/batting.ts](src/batting.ts) and [src/impact.ts](src/impact.ts) — shared stance and bat pose, swept ball–blade contact
 - [src/bowling.ts](src/bowling.ts) and [src/editor.ts](src/editor.ts) — bowler profiles, spells and custom deliveries
 - [src/review.ts](src/review.ts) — coaching, deterministic playback and reference swings
