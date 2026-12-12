@@ -45,11 +45,12 @@ function leg(root: T.Group, batter: boolean, s: number) {
     box(thigh, teal, 0.085 * s, 0.12, 0, 0.012, 0.7, 0.041).rotation.z = 0.05 * s
     box(shin, teal, 0.069 * s, 0.03, 0, 0.013, 0.94, 0.03).rotation.z = -0.035 * s
   }
-  return (hip: T.Vector3, joint: T.Vector3, foot: T.Vector3, drive = 0) => {
+  return (hip: T.Vector3, joint: T.Vector3, foot: T.Vector3, turn = 0, lift = 0) => {
     segment(thigh, hip, joint)
     segment(shin, joint, foot)
     if (batter) {
-      const facing = toeAngle + drive * (s < 0 ? 1.06 : 1.25)
+      const facing = toeAngle + turn
+      shoe.rotation.set(-lift, Math.PI + facing, 0, 'YXZ')
       padFacing.set(Math.sin(facing), 0, Math.cos(facing))
       const along = joint.clone().sub(foot).normalize()
       const across = along.clone().cross(padFacing).normalize()
@@ -57,7 +58,8 @@ function leg(root: T.Group, batter: boolean, s: number) {
     }
     knee.position.copy(joint)
     shoe.position.copy(foot)
-    shoe.position.y -= 0.1
+    if (lift) shoe.position.sub(v(0, 0.1, 0).applyEuler(shoe.rotation))
+    else shoe.position.y -= 0.1
   }
 }
 
@@ -238,6 +240,7 @@ export function batter(scene: T.Object3D, ghost = false) {
   const bat = new T.Group()
   root.add(bat)
   const basis = new T.Matrix4()
+  const undoTurn = new T.Quaternion()
   box(bat, '#ffda8d', 0, blade.length / 2, 0, blade.width, blade.length, blade.thickness)
   pole(bat, '#ffdc9a', 0, 0.581, 0, 0.029, 0.155)
   pole(bat, '#ff4625', 0, 0.742, 0, 0.025, 0.26)
@@ -260,20 +263,52 @@ export function batter(scene: T.Object3D, ghost = false) {
       obj.renderOrder = 2
     })
   }
-  return ({ hips, sockets, rotation, feet, shoulders, hands, sweet, axis, across, face, drive }: BatPose) => {
+  return ({
+    hips,
+    sockets,
+    rotation,
+    gaze,
+    feet,
+    shoulders,
+    hands,
+    sweet,
+    axis,
+    across,
+    face,
+    drive,
+    finish,
+    step,
+  }: BatPose) => {
     body.position.copy(hips)
     body.rotation.copy(rotation)
-    // Keep the eyes level and let the chin dip towards the ball.
-    head.quaternion.copy(body.quaternion).invert()
-    head.rotateX(0.04 + rotation.x * 0.6)
+    head.rotation.copy(gaze)
+    head.applyQuaternion(undoTurn.copy(body.quaternion).invert())
     bat.position.copy(sweet).addScaledVector(axis, -blade.sweet)
     bat.quaternion.setFromRotationMatrix(basis.makeBasis(across, axis, face))
-    for (const [i, s] of [-1, 1].entries()) {
+    const stride = Math.max(0, step)
+    for (const [i, foot] of feet.entries()) {
       const hip = sockets[i]
-      const kneeDirection = s < 0 ? v(-0.8 + drive, 0, 0.75) : v(-1 + 0.95 * drive, 0, 0.36 + drive)
-      const knee = bend(hip, feet[i], kneeDirection, legLength / 2)
-      legs[i](hip, knee, feet[i], drive)
-      const elbow = bend(shoulders[i], hands[i], s < 0 ? v(-0.2, -1, -1) : v(0.3, -1, -0.1), armLength / 2)
+      const front = i === 0
+      const turn = front ? 0.68 * stride + (0.8 - 0.46 * stride) * drive : drive * (0.36 + 0.48 * stride)
+      const lift = front ? 0 : drive * stride * 0.38
+      const ankle = foot.clone()
+      if (!front) {
+        // Pivot about the ball of the rear foot as the weight moves forward.
+        const pivot = 0.14
+        const reach = pivot * Math.cos(lift) - 0.1 * Math.sin(lift)
+        ankle.x += reach * Math.cos(turn) - pivot
+        ankle.y += pivot * Math.sin(lift) + 0.1 * (Math.cos(lift) - 1)
+        ankle.z -= reach * Math.sin(turn)
+      }
+      const kneeDirection = front
+        ? v(-1 + drive, 0, 0.4 + 0.5 * stride)
+        : v(-1 + 0.95 * drive, 0, 0.18 + drive)
+      const knee = bend(hip, ankle, kneeDirection, legLength / 2)
+      legs[i](hip, knee, ankle, turn, lift)
+      // Lead with the top elbow outside the chest, then fold it as the bat wraps around.
+      const pole =
+        i === 0 ? v(-0.2, -1, -1) : v(-0.32 + 0.62 * finish, -0.48 - 0.52 * finish, 1 - 1.1 * finish)
+      const elbow = bend(shoulders[i], hands[i], pole, armLength / 2)
       arms[i](shoulders[i], elbow, hands[i]).quaternion.copy(bat.quaternion)
     }
   }

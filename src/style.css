@@ -613,6 +613,11 @@ main[data-phase='result'] #legend {
     padding: 10px 7px;
   }
 }
+@media (max-width: 380px) {
+  #review strong {
+    display: none;
+  }
+}
 #report b {
   font-size: 18px;
 }

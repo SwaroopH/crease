@@ -3,6 +3,7 @@ import { Lane, type View } from './scene'
 import { hud } from './hud'
 import { controls } from './input'
 import { Review } from './review'
+import { settings } from './settings'
 import { Practice, playTime, type Action } from './simulation'
 import './style.css'
 
@@ -13,14 +14,36 @@ function run() {
   let pausedAt: number | undefined
   let playback: Review | undefined
   let lastFrame = 0
-  const ui = hud(start, (open) => {
-    playback = open ? new Review(game) : undefined
+  const camera = document.querySelector<HTMLSelectElement>('#camera')!
+  const side = document.querySelector<HTMLOptionElement>('#side')!
+  let liveView = settings.choice('camera', ['high', 'shoulder', 'tv'], 'high')
+  let replayView = settings.choice('replayCamera', ['high', 'shoulder', 'tv', 'side'], 'side')
+  camera.value = liveView
+  lane.setView(liveView)
+  function setPlayback(next?: Review) {
+    if (!!next !== !!playback) {
+      side.hidden = side.disabled = !next
+      const view = next ? replayView : liveView
+      camera.value = view
+      lane.setView(view)
+    }
+    playback = next
+  }
+  const ui = hud(start, (action) => {
+    setPlayback(action === 'close' ? undefined : new Review(game, action === 'inspect'))
   })
   let preview = ui.editor.preview
   let game = new Practice(preview)
-  const camera = document.querySelector<HTMLSelectElement>('#camera')!
   camera.onchange = () => {
-    lane.setView(camera.value as View)
+    const view = camera.value as View
+    if (playback) {
+      replayView = view
+      settings.save({ replayCamera: view })
+    } else if (view !== 'side') {
+      liveView = view
+      settings.save({ camera: view })
+    }
+    lane.setView(view)
     camera.blur()
   }
   function toPitch(action: Omit<Action, 'at'>, at: number): Action {
@@ -53,7 +76,7 @@ function run() {
 
   function start(repeat: boolean) {
     if (game.phase !== 'result' && game.phase !== 'ready') return
-    playback = undefined
+    setPlayback()
     const delivery = repeat ? game.delivery : ui.editor.next()
     ui.begin(delivery)
     input.reset()

@@ -27,6 +27,7 @@
               <option value="high">High</option>
               <option value="shoulder">Shoulder</option>
               <option value="tv">TV</option>
+              <option value="side" id="side" hidden disabled>Side-on</option>
             </select>
           </label>
           <button id="assists" title="Practice assists" aria-label="Practice assists">
@@ -189,6 +190,7 @@
       <section id="review" aria-label="Slow-motion replay">
         <strong>Replay · ¼×</strong>
         <button id="pause">Pause</button>
+        <button id="inspect">Contact</button>
         <button id="compare" aria-pressed="true">Ghost</button>
         <button id="back">Back</button>
       </section>
@@ -225,8 +227,9 @@
         </p>
         <h3>3. Time your swing</h3>
         <p>
-          Release the dial or click the pitch as the ring closes. You get one swing. Repeat the ball or review
-          it in slow motion. A cyan ghost shows a reference shot when one is available.
+          Release the dial or click the pitch as the ring closes. You get one swing. Replay defaults to Side-on.
+          Choose Contact to freeze a hit or Closest to see where you missed. A cyan ghost shows a reference
+          shot when one is available.
         </p>
         <button id="done">Got it</button>
       </dialog>

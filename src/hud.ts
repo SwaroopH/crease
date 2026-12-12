@@ -1,6 +1,7 @@
 import { deliveryEditor } from './editor'
 import { lateralStep } from './batting'
 import { coach, type Review } from './review'
+import { settings } from './settings'
 import {
   cameraAngle,
   defaultAssists,
@@ -12,28 +13,37 @@ import {
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 
-export function hud(start: (repeat: boolean) => void, review: (open: boolean) => void) {
+export function hud(
+  start: (repeat: boolean) => void,
+  review: (action: 'play' | 'inspect' | 'close') => void,
+) {
   const main = document.querySelector('main')!
   const editor = deliveryEditor()
   el('bowl').onclick = () => start(false)
   el('repeat').onclick = () => start(true)
   el('adjust').onclick = () => main.classList.toggle('editing')
   let frozen = false,
-    compare = true
+    compare = settings.flag('compare', true)
+  el('compare').setAttribute('aria-pressed', String(compare))
   el('replay').onclick = () => {
     main.classList.remove('editing')
     frozen = false
-    review(true)
+    review('play')
   }
-  el('back').onclick = () => review(false)
+  el('back').onclick = () => review('close')
+  el('inspect').onclick = () => {
+    frozen = true
+    review('inspect')
+  }
   el('pause').onclick = () => {
     if (el('pause').textContent === 'Restart') {
       frozen = false
-      review(true)
+      review('play')
     } else frozen = !frozen
   }
   el('compare').onclick = () => {
     compare = !compare
+    settings.save({ compare })
     el('compare').setAttribute('aria-pressed', String(compare))
   }
   const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby=guide]')!
@@ -41,9 +51,10 @@ export function hud(start: (repeat: boolean) => void, review: (open: boolean) =>
   const assists = { ...defaultAssists }
   for (const key of Object.keys(assists) as (keyof Assists)[]) {
     const toggle = el<HTMLInputElement>(key)
-    toggle.checked = assists[key]
+    toggle.checked = assists[key] = settings.flag(key, assists[key])
     toggle.onchange = () => {
       assists[key] = toggle.checked
+      settings.save({ [key]: toggle.checked })
     }
   }
   el('assists').onclick = () => options.showModal()
@@ -64,14 +75,19 @@ export function hud(start: (repeat: boolean) => void, review: (open: boolean) =>
     expand.title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'
     expand.setAttribute('aria-label', expand.title)
   }
-  let audio: AudioContext | undefined,
-    muted = false
-  el('sound').onclick = () => {
-    muted = !muted
+  let audio: AudioContext | undefined
+  let muted = settings.flag('muted')
+  function showMute() {
     const btn = el('sound')
     btn.classList.toggle('active', muted)
     btn.title = muted ? 'Unmute' : 'Mute'
     btn.setAttribute('aria-label', btn.title)
+  }
+  showMute()
+  el('sound').onclick = () => {
+    muted = !muted
+    showMute()
+    settings.save({ muted })
   }
   const sound = (freq: number) => {
     if (muted || !audio) return
@@ -125,6 +141,8 @@ export function hud(start: (repeat: boolean) => void, review: (open: boolean) =>
         main.dataset.phase = phase
         if (phase === 'result') {
           el('action').textContent = 'Next ball'
+          el('inspect').hidden = !p.closestTime
+          el('inspect').textContent = p.hit ? 'Contact' : 'Closest'
           const ms = Math.abs(p.timing)
           const timing = !Number.isFinite(ms)
             ? 'No swing'

@@ -52,7 +52,7 @@ export const RUN_UP = 1.65
 export function playTime(seconds: number, slow: boolean) {
   return slow && seconds > RUN_UP ? RUN_UP + (seconds - RUN_UP) * 0.65 : seconds
 }
-const DT = 1 / 240
+export const DT = 1 / 240
 const middledLimit = 0.37
 const radius = ballRadius
 const gravity = 9.81
@@ -179,6 +179,7 @@ export class Practice {
   angle = 0
   timing = 0
   contactTime = 0
+  closestTime = 0
   readonly history: Action[] = []
   offset: { dx: number; dy: number } | null = null
   impact: { across: number; along: number; speed: number } | null = null
@@ -300,6 +301,7 @@ export class Practice {
     const error = this.swing - this.ideal
     if (test.distance < this.closest) {
       this.closest = test.distance
+      this.closestTime = this.time - (1 - test.fraction) * DT
       this.offset = { dx: test.offset.x, dy: test.offset.y }
     }
     if (!test.hit || Math.abs(error) > this.window) return false

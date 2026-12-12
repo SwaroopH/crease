@@ -1,4 +1,4 @@
-import { clamp, Practice, RUN_UP, wrapAngle, type Action } from './simulation.ts'
+import { clamp, DT, Practice, RUN_UP, wrapAngle, type Action } from './simulation.ts'
 import { contactDepth, lateralStep, reach, rearReach } from './batting.ts'
 
 export function coach(p: Practice) {
@@ -66,17 +66,25 @@ export class Review {
   actual: Practice
   ghost?: Practice
   time = RUN_UP - 0.28
-  contactFrame = false
-  constructor(result: Practice) {
+  frameTime?: number
+  get contactFrame() {
+    return this.frameTime !== undefined && this.actual.hit
+  }
+  constructor(result: Practice, inspect = false) {
     this.actual = replay(result)
     this.ghost = reference(result)
+    // Simulate through the tick containing the event, then draw the
+    // fractional instant inside it. Resume from the same simulation.
+    const instant = inspect ? result.contactTime || result.closestTime : 0
+    if (instant) this.time = Math.ceil(instant / DT) * DT
     this.advance(0)
+    if (instant) this.frameTime = instant
   }
   advance(seconds: number) {
     const wasHit = this.actual.hit
     this.time += seconds * 0.25
     this.actual.advance(this.time)
     this.ghost?.advance(this.time)
-    this.contactFrame = !wasHit && this.actual.hit
+    this.frameTime = !wasHit && this.actual.hit ? this.actual.contactTime : undefined
   }
 }

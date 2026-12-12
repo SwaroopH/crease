@@ -291,6 +291,33 @@ check(
   'Bat must rest on middle guard behind the back foot',
 )
 
+const tap = battingPose(drive, 0.51)
+const settled = battingPose(drive, 0.85)
+check(
+  tap.sweet.y - blade.sweet * tap.axis.y > guardToe.y + 0.075 && settled.sweet.distanceTo(guard.sweet) < 1e-6,
+  'Run-up tap should lift the blade and return to guard',
+)
+const earlyStride = battingPose(pose, RUN_UP - 0.25)
+check(
+  earlyStride.hands[1].distanceTo(earlyStride.shoulders[1]) < armLength - 0.025,
+  'Early front-foot stride locked the top elbow before pickup',
+)
+const press = battingPose(drive, drive.ideal - 0.605)
+check(
+  press.hips.z > guard.hips.z + 0.03 &&
+    press.hips.y < guard.hips.y &&
+    press.feet.every((foot, i) => foot.equals(guard.feet[i])),
+  'Forward press should flex the knees with the feet planted',
+)
+for (const shot of [drive, pose, play(pull)]) {
+  const contact = battingPose(shot, shot.contactTime).gaze
+  const held = battingPose(shot, shot.contactTime + 0.05).gaze
+  check(
+    contact.x > guard.gaze.x && contact.z === 0 && Math.hypot(held.x - contact.x, held.y - contact.y) < 0.06,
+    'Head should stay down and level through contact',
+  )
+}
+
 // A backlift turns the shoulders, but should not pull the upper body sideways.
 for (const stance of [drive, pose, play(pull)]) {
   for (const time of [0, stance.ideal - 0.35, stance.ideal]) {
@@ -366,3 +393,17 @@ check(
   impactFrames === 1 && JSON.stringify(playback.actual) === JSON.stringify(pose),
   'Replay skipped impact or changed the original result',
 )
+for (const shot of [pose, outside, rushed]) {
+  const review = new Review(shot, true)
+  const instant = shot.hit ? shot.contactTime : shot.closestTime
+  check(
+    instant > 0 && review.frameTime === instant && review.contactFrame === shot.hit,
+    'Wrong inspection frame',
+  )
+  check(Math.abs(review.actual.time - instant) < 1 / 240 + 1e-9, 'Inspection simulated past the event')
+  review.advance(12)
+  check(
+    review.frameTime === undefined && JSON.stringify(review.actual) === JSON.stringify(shot),
+    'Resuming inspection changed the shot',
+  )
+}

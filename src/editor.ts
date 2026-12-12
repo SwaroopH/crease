@@ -1,4 +1,5 @@
 import { profiles, Spell } from './bowling'
+import { settings } from './settings'
 import { clamp, defaultBall, lines, lengths, randomBall, type Delivery, type Style } from './simulation'
 
 export function deliveryEditor() {
@@ -15,6 +16,7 @@ export function deliveryEditor() {
     arm = select('arm'),
     movement = input('movement')
   const profile = select('profile')
+  const fine = panel.querySelector('details')!
   const spell = new Spell()
   let inSpell = false
   let preview = defaultBall
@@ -24,7 +26,7 @@ export function deliveryEditor() {
   line.add(new Option('Custom'))
   length.add(new Option('Custom'))
 
-  function update() {
+  function update(save = true) {
     field('value').textContent = speed.value
     speed.style.setProperty('--fill', `${(+speed.value - 60) / 0.9}%`)
     field('movement-panel').hidden = style.value === 'Pace'
@@ -36,14 +38,32 @@ export function deliveryEditor() {
     preview = inSpell
       ? { ...defaultBall, speed: chosen.speed, style: chosen.style, leftArm: chosen.leftArm }
       : custom()
+    // Preserve the editor, not the generated ball: Pace hides deviation and
+    // a spell temporarily replaces the entire custom delivery.
+    if (!save) return
+    settings.save({
+      inSpell,
+      profile: profile.value,
+      speed: +speed.value,
+      style: style.value,
+      arm: arm.value,
+      movement: +movement.value,
+      line: line.value,
+      length: length.value,
+      lineCm: read(lineCm),
+      lengthCm: read(lengthCm),
+      spellProfile: spell.profile,
+      spellCount: spell.count,
+      spellOffset: spell.offset,
+    })
   }
-  function setMode(spells: boolean) {
+  function setMode(spells: boolean, save = true) {
     inSpell = spells
     field('custom-panel').hidden = field('shuffle').hidden = spells
     field('spell-panel').hidden = !spells
     field('spells').setAttribute('aria-pressed', String(spells))
     field('custom').setAttribute('aria-pressed', String(!spells))
-    update()
+    update(save)
   }
   function configure(d: Delivery) {
     speed.value = String(d.speed)
@@ -53,8 +73,7 @@ export function deliveryEditor() {
     lengthCm.value = String(Math.round(lengths[d.length] * 100))
     style.value = d.style ?? 'Pace'
     arm.value = d.leftArm ? 'Left' : 'Right'
-    movement.value = String(d.movement || -15)
-    update()
+    movement.value = String(d.movement ?? -15)
   }
   const read = (input: HTMLInputElement) => clamp(Math.round(+input.value), +input.min, +input.max)
   function custom(): Delivery {
@@ -71,19 +90,25 @@ export function deliveryEditor() {
       movement: style.value === 'Pace' ? 0 : +movement.value,
     }
   }
-  const fine = panel.querySelector('details')!
-  line.onchange = () => {
-    if (line.value === 'Custom') fine.open = true
-    else lineCm.value = String(Math.round(lines[line.value as Delivery['line']] * 100))
+  configure(defaultBall)
+  for (const control of [profile, style, arm, line, length]) {
+    const choices = Array.from(control.options, (option) => option.value)
+    control.value = settings.choice(control.id, choices, control.value)
   }
-  length.onchange = () => {
-    if (length.value === 'Custom') fine.open = true
-    else lengthCm.value = String(Math.round(lengths[length.value as Delivery['length']] * 100))
+  for (const control of [speed, movement, lineCm, lengthCm]) {
+    control.value = String(settings.integer(control.id, +control.min, +control.max, +control.value))
   }
-  for (const [input, preset] of [
-    [lineCm, line],
-    [lengthCm, length],
-  ] as const) {
+  fine.open = settings.flag('fine')
+  fine.ontoggle = () => settings.save({ fine: fine.open })
+  function bindPreset(input: HTMLInputElement, preset: HTMLSelectElement, values: Record<string, number>) {
+    const sync = () => {
+      if (preset.value !== 'Custom') input.value = String(Math.round(values[preset.value] * 100))
+    }
+    sync()
+    preset.onchange = () => {
+      if (preset.value === 'Custom') fine.open = true
+      else sync()
+    }
     input.oninput = () => {
       preset.value = 'Custom'
     }
@@ -91,15 +116,27 @@ export function deliveryEditor() {
       input.value = String(read(input))
     }
   }
-  panel.oninput = update
+  bindPreset(lineCm, line, lines)
+  bindPreset(lengthCm, length, lengths)
+  panel.oninput = (e) => {
+    if (e.target instanceof HTMLInputElement) update()
+  }
   panel.onchange = (e) => {
     if (e.target instanceof HTMLSelectElement) e.target.blur()
     update()
   }
-  field('shuffle').onclick = () => configure(randomBall())
+  field('shuffle').onclick = () => {
+    configure(randomBall())
+    update()
+  }
   field('custom').onclick = () => setMode(false)
   field('spells').onclick = () => setMode(true)
-  configure(defaultBall)
+  spell.profile = settings.choice('spellProfile', Object.keys(profiles), '')
+  if (spell.profile) {
+    spell.count = settings.integer('spellCount', 0, Number.MAX_SAFE_INTEGER - 1, 0)
+    spell.offset = settings.integer('spellOffset', 0, profiles[spell.profile].balls.length - 1, 0)
+  }
+  setMode(settings.flag('inSpell'), false)
   return {
     get preview() {
       return preview

@@ -25,7 +25,9 @@ Keep the defaults: **90 km/h, Middle, Good**. Select **Bowl ball** or press **Sp
 
 You get one swing per ball. Only the timing ring is enabled by default. **Assists** lets you independently switch on a bounce marker, automatic lateral positioning, automatic front/back foot selection, a wider timing window and 65% delivery speed. Changes apply to the next attempt.
 
-Start your step before the ring closes. The batter lifts the bat as the delivery approaches. Your click or dial release starts the downswing. Clicking mid-step commits you to the reach you have at that instant. The raised foot lands, but you lose power and control. The wider timing assist adjusts the backlift without making the bat wider.
+Crease saves delivery settings, spell progress, assists, sound, live and replay cameras, and the ghost toggle in this browser’s local storage. Refreshing returns you to the ready screen. If storage is blocked, your settings last only for the current session.
+
+Start your step before the ring closes. The batter taps the bat during the run-up, shifts weight forward and lifts the bat as the delivery approaches. Your click or dial release starts the downswing. Clicking mid-step commits you to the reach you have at that instant. The raised foot lands, but you lose power and control. The wider timing assist adjusts the backlift without making the bat wider.
 
 ## Practice drills
 
@@ -44,7 +46,9 @@ Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, 
 
 ## Review a shot
 
-The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, contact quality, early/late timing and one coaching tip. Choose **Replay** to watch the last attempt at quarter speed. The camera stays on the batter through the finish. Pause near contact or toggle **Ghost** to compare your stance and bat with a simulated reference shot when one is available. **Back** returns to the same result without consuming a ball.
+The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, contact quality, early/late timing and one coaching tip.
+
+Choose **Replay** to watch at quarter speed. The default **Side-on** camera shows your footwork and bat path through the finish. Select **Contact** to freeze the first touch of the ball or **Closest** to inspect a missed swing. You can switch cameras while paused and toggle **Ghost** to compare against a simulated reference shot when available. **Back** restores your live camera and the same result without consuming a ball.
 
 The green timing band shows the swing-start range for a middled shot. Timing alone doesn't guarantee one: the ball has to meet the moving blade near its sweet spot. Edges deflect and toe hits lose pace. A miss is measured at the ball's closest approach to the bat, so the tip can distinguish timing from footwork or alignment.
 
@@ -61,6 +65,7 @@ The [simulation tests](tests/practice.test.mjs) cover ball movement, footwork, a
 ## Project layout
 
 - [src/main.ts](src/main.ts) — game loop, pauses and retries
+- [src/settings.ts](src/settings.ts) — local preference storage and validation
 - [src/simulation.ts](src/simulation.ts) — fixed-step ball flight, swing timing and shot outcomes
 - [src/batting.ts](src/batting.ts) and [src/impact.ts](src/impact.ts) — shared stance and bat pose, swept ball–blade contact
 - [src/bowling.ts](src/bowling.ts) and [src/editor.ts](src/editor.ts) — bowler profiles, spells and custom deliveries

@@ -63,7 +63,7 @@ export const profiles: Record<string, Profile> = {
 export class Spell {
   profile = ''
   count = 0
-  private offset = 0
+  offset = 0
   next(profile: string): Delivery {
     const { balls, style, leftArm, speed } = profiles[profile]
     if (this.profile !== profile) {

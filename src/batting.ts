@@ -17,6 +17,7 @@ export const lateralReach = (aim: number) =>
   reach * Math.max(-1, Math.min(1, Math.sin(aim) * (Math.cos(aim) < 0 ? rearReach : 1)))
 const unit = (x: number) => Math.max(0, Math.min(1, x))
 const ease = (x: number) => x * x * (3 - 2 * x)
+const pulse = (phase: number) => Math.sin(Math.PI * unit(phase)) ** 2
 const stride = 0.34
 // Right-handed middle guard: ankles nearly in line down the pitch, toes
 // pointing to the off side. The popping crease is at Z = 1.22 m.
@@ -146,6 +147,10 @@ export function battingPose(p: Practice, time = p.time) {
   // Gather while the delivery approaches, not in the first frames after a
   // click. No aim-dependent motion until the player actually commits.
   const prep = Math.min(time, p.swing) - p.ideal
+  // Tap once early in the run-up, then press onto the front foot and settle
+  // into the pickup. Both motions finish before the timing window opens.
+  const tap = pulse((Math.min(time, p.swing) - 0.25) / 0.52)
+  const press = pulse((prep + 0.89) / 0.57)
   const load = ease(unit((prep + 0.56) / 0.42))
   const check = p.assists.wide ? ease(unit((prep - 0.02) / 0.12)) : 0
   const arc = swingArc(elapsed, delay)
@@ -157,8 +162,8 @@ export function battingPose(p: Practice, time = p.time) {
   const weight = step * (stride / 2 + 0.085 * drive)
   const hips = new Vector3(
     x + guard - 0.025 + 0.01 * hinge,
-    0.84 + 0.04 * load - 0.04 * Math.abs(step) - crouch + 0.025 * finish,
-    stanceDepth + weight - 0.055 * drive,
+    0.84 + 0.04 * load - 0.04 * Math.abs(step) - crouch + 0.025 * finish - 0.022 * press,
+    stanceDepth + weight - 0.055 * drive + 0.04 * press,
   )
   // Orient the pelvis along the line of the feet, then open it with the shot.
   const open = 0.12 + 0.42 * drive + 0.28 * finish
@@ -179,7 +184,7 @@ export function battingPose(p: Practice, time = p.time) {
   // Turn around the spine last so opening the shoulders doesn't tip the
   // batter sideways. Hinge towards the ball only during the downswing.
   const rotation = new Euler(
-    0.09 + 0.29 * hinge + crouch * 0.65,
+    0.09 + 0.29 * hinge + crouch * 0.65 + 0.04 * press,
     -1.3 - 0.06 * load + 0.38 * drive + turn,
     0.177 + 0.06 * hinge,
     'ZXY',
@@ -188,8 +193,9 @@ export function battingPose(p: Practice, time = p.time) {
   // Rotate about the gloves, unwrapping the pitch through horizontal instead
   // of interpolating two opposing shaft vectors. Roll travels with the blade.
   const contactBank = ramp ? -0.16 : -side * (sweep ? 0.51 : cross ? 0.77 : 0.24)
+  const forward = Math.max(0, step) * (1 - load)
   const pitch = arc(
-    guardPitch + load * (2.2 - guardPitch) - check * 2.02,
+    guardPitch + 0.14 * tap + 0.24 * forward + load * (2.2 - guardPitch) - check * 2.02,
     plane.contact,
     plane.finish,
     plane.rate,
@@ -218,7 +224,9 @@ export function battingPose(p: Practice, time = p.time) {
   ).addScaledVector(shaft(plane.contact, contactBank), blade.grip)
   // Rest the toe just behind the back shoe. Lift it from there into the
   // pickup, rather than suspending the blade in front of the knees.
-  const guardZ = p.stance.feet[1].z - 0.105 + gripHeight * Math.sin(guardPitch)
+  // Carry the hands with the hips on an early stride. Leaving them over the
+  // rear shoe would pull the leading arm straight across the chest.
+  const guardZ = back.z - 0.105 + gripHeight * Math.sin(guardPitch) + (step * stride) / 2
   const guardX = gripHeight * Math.sin(guardBank)
   const grip = new Vector3(
     x +
@@ -229,13 +237,13 @@ export function battingPose(p: Practice, time = p.time) {
         side * (cross ? 1.5 : 0.5),
       ),
     arc(
-      0.69 + 0.39 * load - (0.08 + 0.22 * step) * check,
+      0.69 + 0.075 * forward + 0.39 * load - (0.08 + 0.22 * step) * check,
       contact.y,
       sweep ? 0.97 : cross ? 1.32 : 1.49,
       cross ? 0.25 : 0.5,
     ),
     arc(
-      guardZ + (1.17 + 0.19 * step - guardZ) * load - 0.37 * check,
+      guardZ + 0.045 * tap + (1.17 + 0.19 * step - guardZ) * load - 0.37 * check,
       contact.z,
       1.44 + step * 0.24,
       cross ? 2 : 2.8,
@@ -247,7 +255,7 @@ export function battingPose(p: Practice, time = p.time) {
   // The toe and both corners must clear the turf, even with an open face.
   const clearance =
     gripHeight * axis.y + (Math.abs(across.y) * blade.width) / 2 + (Math.abs(face.y) * blade.thickness) / 2
-  grip.y = Math.max(grip.y, clearance + 0.001 + 0.004 * load)
+  grip.y = Math.max(grip.y, clearance + 0.001 + 0.004 * load) + 0.09 * tap * (1 - drive)
   // Ease into full extension. A hard arm-length clamp snaps the elbow
   // straight in the last few millimetres, especially on a reverse sweep.
   const softness = 0.01 + 0.03 * load
@@ -262,10 +270,24 @@ export function battingPose(p: Practice, time = p.time) {
   }
   for (const hand of hands) hand.add(grip)
   const sweet = grip.clone().addScaledVector(axis, -blade.grip)
+  // Follow the incoming line, hold the chin down through contact, then look
+  // up. Don't chase a ball past the helmet or swivel around on a late cut.
+  const flight = p.flight + (time - p.time)
+  const arrival = p.path.arrival(p.depth)
+  const focus = p.path.at(Math.min(flight, arrival))
+  const distance = Math.hypot(1.2, focus.z - hips.z)
+  const watch = 1 - ease(unit((flight - arrival - 0.06) / 0.28))
+  const gaze = new Euler(
+    0.04 + 0.63 * watch * Math.atan2(hips.y + 0.69 - focus.y, distance),
+    watch * Math.atan2(focus.x - hips.x, distance) * 0.6,
+    0,
+    'YXZ',
+  )
   return {
     hips,
     sockets,
     rotation,
+    gaze,
     shoulders,
     hands,
     feet: p.stance.feet,
@@ -275,6 +297,8 @@ export function battingPose(p: Practice, time = p.time) {
     across,
     face,
     drive,
+    finish,
+    step,
   }
 }
 

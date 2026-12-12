@@ -6,7 +6,7 @@ import { cameraAngle, clamp, RUN_UP, type Practice } from './simulation'
 import { ballRadius, battingPose } from './batting'
 import type { Review } from './review'
 
-export type View = 'high' | 'shoulder' | 'tv'
+export type View = 'high' | 'shoulder' | 'tv' | 'side'
 
 export class Lane {
   scene = new T.Scene()
@@ -96,7 +96,13 @@ export class Lane {
     this.view = view
     this.ground.orient(view === 'tv')
     const narrow = this.camera.aspect < 0.8
-    if (view === 'tv') {
+    if (view === 'side') {
+      // Keep the stumps and the end of the swing in frame on narrow screens.
+      const minFov = this.renderer.domElement.clientHeight < 500 ? 56 : 49
+      this.camera.fov = Math.max(minFov, (360 / Math.PI) * Math.atan(1.45 / (3.45 * this.camera.aspect)))
+      this.base.set(-3.45, 1.44, 1.1)
+      this.target.set(0, 0.93, 1.1)
+    } else if (view === 'tv') {
       this.camera.fov = narrow ? 29 : 25
       this.base.set(0, 2.78, narrow ? 32.6 : 31.85)
       this.target.set(0, 0, narrow ? 8.6 : 7.5)
@@ -115,10 +121,7 @@ export class Lane {
   draw(p: Practice, showMarker: boolean, now: number, replay?: Review, compare = false) {
     const { camera, base, target } = this
     const ghost = compare ? replay?.ghost : undefined
-    const contactFrame = replay?.contactFrame
-    // Include the instant between ticks when the ball first touches the bat
-    // in slow motion, without rewinding the simulation or changing its result.
-    const time = contactFrame ? p.contactTime : p.time
+    const time = replay?.frameTime ?? p.time
     const animationTime = p.phase === 'ready' ? now : time
     this.bowl(p, animationTime, camera.aspect)
     const pose = battingPose(p, time)
@@ -129,7 +132,7 @@ export class Lane {
     this.marker.position.set(spot.x, 0.012, spot.z)
     this.marker.visible = showMarker && p.flight < p.path.bounce
     this.ground.bails.visible = p.quality !== 'Bowled'
-    const { x, y, z } = contactFrame ? p.path.at(time - RUN_UP) : p.ball
+    const { x, y, z } = replay?.frameTime !== undefined ? p.path.at(time - RUN_UP) : p.ball
     this.ball.visible = this.shadow.visible = p.flight >= 0
     this.ball.position.set(x, y, z)
     this.ball.rotation.set(p.flight * 12, 0.21, Math.PI / 3)
@@ -155,7 +158,8 @@ export class Lane {
     const enlargement = clamp(Math.abs(z - p.depth) / 2, 0, 1)
     this.ball.scale.setScalar(ballRadius + enlargement * (Math.max(0.053, size * 0.015) - ballRadius))
     this.renderer.render(this.scene, this.camera)
-    this.bearing.hidden = !(p.phase === 'ready' || (p.phase === 'bowling' && !Number.isFinite(p.swing)))
+    this.bearing.hidden =
+      this.view === 'side' || !(p.phase === 'ready' || (p.phase === 'bowling' && !Number.isFinite(p.swing)))
     if (!this.bearing.hidden) {
       const origin = this.projected.copy(pose.hips).project(camera)
       this.aimOrigin.x = ((origin.x + 1) * innerWidth) / 2
@@ -166,6 +170,7 @@ export class Lane {
     }
     const remaining = p.cueRemaining
     this.cue.hidden = !(
+      this.view !== 'side' &&
       p.assists.ring &&
       p.phase === 'bowling' &&
       p.flight >= 0 &&
