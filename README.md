@@ -17,6 +17,10 @@ Open the local URL printed in the terminal. No backend, account or API keys are 
 
 ## Play your first ball
 
+On your first visit, enter a player name or choose **Play as guest**. Crease remembers your choice in this browser’s local storage and skips the welcome screen next time. Select your name or **Guest** in the header to change it. Save a blank name to return to guest mode.
+
+The **controls walkthrough** highlights the controls and shows when to swing. Use **Next** and **Back** or the arrow keys. **Skip tour** or **Esc** exits. Once you finish or skip, the tour won’t open automatically again. To revisit it, choose **? → Walk me through the controls**. The game pauses during the tour.
+
 Keep the defaults: **90 km/h, Middle, Good**. Select **Bowl ball** or press **Space**. Leave your feet neutral, aim straight and swing when the green ring closes around the ball. The ring marks when to start swinging, not when the bat meets the ball. Its timing changes with your stance.
 
 - **Keyboard and mouse:** Hold **W/S** for front/back foot and **A/D** to move across the crease. Hold the left mouse button on the pitch to charge. Keep aiming through 360° around the batter’s white dot, then **release** as the timing ring around the ball closes.
@@ -84,4 +88,5 @@ The [simulation tests](tests/practice.test.mjs) cover ball movement, footwork, a
 - [src/review.ts](src/review.ts) — coaching, deterministic playback and reference swings
 - [src/scene.ts](src/scene.ts), [src/ground.ts](src/ground.ts), [src/players.ts](src/players.ts) and [src/models.ts](src/models.ts) — rendering, camera, practice lane and animated players
 - [src/input.ts](src/input.ts) — keyboard, mouse and multi-touch controls
+- [src/tour.ts](src/tour.ts) — guided controls walkthrough and spotlight positioning
 - [index.html](index.html), [src/hud.ts](src/hud.ts) and [src/style.css](src/style.css) — delivery settings, feedback, audio and responsive layout

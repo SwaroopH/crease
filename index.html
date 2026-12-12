@@ -14,12 +14,24 @@
       <header>
         <div class="brand">
           <svg viewBox="0 0 60 42" width="57" height="40" fill="currentColor" aria-hidden="true">
-            <path d="M3 15h23v4H0zm6-7h24v4H6zm-1 14h18v4H5zm1 7h16v4H6z" />
-            <circle cx="38" cy="21" r="19" />
-            <path d="M24 7q1 19 26 29M28 4q2 19 26 29" fill="none" stroke="#17321e" stroke-width="2" /></svg
-          >CREASE
+            <g id="ball-mark">
+              <path d="M3 15h23v4H0zm6-7h24v4H6zm-1 14h18v4H5zm1 7h16v4H6z" />
+              <circle cx="38" cy="21" r="19" />
+              <path d="M24 7q1 19 26 29M28 4q2 19 26 29" fill="none" stroke="#17321e" stroke-width="2" />
+            </g>
+          </svg>
+          <span>CREASE</span>
         </div>
-        <span class="mode">Practice Nets</span>
+        <button id="player" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+          <span id="player-label" dir="auto"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5" />
+          </svg>
+        </button>
         <nav>
           <label class="camera">
             <svg viewBox="0 0 24 24"><path d="M3 6h11v12H3zM14 10l7-4v12l-7-4z" /></svg>
@@ -221,6 +233,57 @@
         <button id="compare" aria-pressed="true">Ghost</button>
         <button id="back">Back</button>
       </section>
+      <dialog id="welcome" aria-labelledby="welcome-title">
+        <form id="player-form" method="dialog">
+          <h1 id="welcome-title">
+            <span id="greeting"
+              >Welcome to
+              <span class="brand">
+                <svg viewBox="0 0 60 42" fill="currentColor" aria-hidden="true">
+                  <use href="#ball-mark" />
+                </svg>
+                Crease
+              </span>
+            </span>
+            <span id="edit-title">Edit player</span>
+          </h1>
+          <p id="welcome-tip">Time your swing as the green ring closes.</p>
+          <label for="player-name">Player name</label>
+          <input
+            id="player-name"
+            type="text"
+            autocomplete="nickname"
+            placeholder="Your name"
+            dir="auto"
+            aria-describedby="name-hint"
+            autofocus
+          />
+          <p id="name-hint">Saved only in this browser.</p>
+          <button class="done" type="submit">
+            <span id="player-submit">Enter the nets</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+          </button>
+          <button id="player-skip" type="button">Play as guest</button>
+        </form>
+      </dialog>
+      <dialog id="tour" aria-label="Controls walkthrough">
+        <div id="spotlight" aria-hidden="true"></div>
+        <section id="tour-card">
+          <div class="row">
+            <strong id="tour-count"></strong>
+            <button id="tour-skip">Skip tour</button>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <h2 id="tour-title"></h2>
+            <p id="tour-text"></p>
+          </div>
+          <div id="timing-demo" aria-hidden="true"><i></i><strong>Swing!</strong></div>
+          <div class="row">
+            <button id="tour-back">Back</button>
+            <button id="tour-next" autofocus>Next</button>
+          </div>
+        </section>
+      </dialog>
       <dialog id="options" aria-labelledby="options-title">
         <h2 id="options-title">Practice assists</h2>
         <label class="row marker"
@@ -241,6 +304,10 @@
           <svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></svg>
         </button>
         <h2 id="guide">How to play</h2>
+        <button id="start-tour">
+          Walk me through the controls
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+        </button>
         <p>
           Start with a good length on middle. Aim straight and swing when the green ring closes around the
           ball.

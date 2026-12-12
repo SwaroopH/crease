@@ -122,6 +122,7 @@ export function controls(
       return
     }
     if (e.code === 'Space') {
+      if (paused()) return
       e.preventDefault()
       if (e.type === 'keydown' && !e.repeat) next()
       return

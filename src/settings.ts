@@ -1,4 +1,5 @@
 const key = 'crease.settings.v1'
+export const playerNameLimit = 24
 
 type Store = () => Pick<Storage, 'getItem' | 'setItem'>
 
@@ -15,6 +16,11 @@ function load(store: Store): Record<string, unknown> {
 export function preferences(store: Store = () => window.localStorage) {
   const saved = load(store)
   return {
+    // An empty name is an explicit guest choice; no name means first visit.
+    playerName() {
+      const name = saved.playerName
+      if (typeof name === 'string' && name.length <= playerNameLimit) return name.trim()
+    },
     flag(name: string, fallback = false) {
       const value = saved[name]
       return typeof value === 'boolean' ? value : fallback

@@ -137,14 +137,34 @@ h2 svg,
 h3 {
   color: var(--lime);
 }
-.mode {
-  border-left: 1px solid #ffffff80;
-  padding: 3px 0 3px 22px;
-  font-size: 16px;
-  font-weight: 750;
+#player {
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 24px;
+  background: #0a1d21b8;
+}
+#player:hover {
+  background: #132c33;
+}
+#player svg {
+  flex: none;
+  width: 18px;
+  color: var(--lime);
+}
+#player svg:last-child {
+  width: 14px;
+  color: #dce9e7;
+}
+#player-label {
+  max-width: 14ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 nav {
   margin-left: auto;
+  flex: none;
 }
 nav button,
 #adjust,
@@ -397,7 +417,8 @@ option {
     0 8px 24px #05200e36;
 }
 #bowl:hover,
-#done:hover {
+#done:hover,
+.done:hover {
   background: #d6ff75;
 }
 #bowl svg {
@@ -779,6 +800,291 @@ p {
   width: 100%;
   margin-top: 22px;
 }
+#welcome-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  line-height: 1.1;
+}
+#player-name {
+  display: block;
+  width: 100%;
+  background: #031411a6;
+  border: 1px solid #ffffff52;
+  border-radius: 12px;
+  padding: 12px 15px;
+  margin-top: 7px;
+  cursor: text;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#player-name::placeholder {
+  color: #a1b4ae;
+}
+#name-hint {
+  font-size: 12px;
+  color: #b9cdc6;
+}
+#player-skip {
+  margin: 14px auto 0;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+}
+#player-skip:hover {
+  color: var(--lime);
+}
+#welcome:not(.intro) :is(#greeting, #welcome-tip, .done svg),
+#welcome.intro #edit-title,
+main:has(#welcome.intro[open]) > :not(dialog) {
+  display: none;
+}
+#welcome.intro,
+#tour {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 24px 8vw;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+#start-tour {
+  width: 100%;
+  padding: 10px;
+  margin: 14px 0;
+  color: var(--lime);
+}
+main[data-phase='tour'] #legend,
+main:has(#tour[open][data-target='feet']) :is(#settings, #adjust) {
+  display: none;
+}
+main:has(#tour[open][data-target='feet']) #feet {
+  display: block;
+}
+#tour {
+  overflow: hidden;
+  padding: 0;
+}
+#tour::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#spotlight {
+  position: absolute;
+  border: 2px solid var(--lime);
+  border-radius: 18px;
+  box-shadow: 0 0 0 150vmax #021410ad;
+}
+#tour:is([data-target='field'], [data-target='feet'], [data-target='assists'], [data-target='camera'])
+  #spotlight {
+  border-radius: 999px;
+}
+#tour[data-target='timing'] {
+  background: #021410ad;
+}
+#tour-card {
+  position: absolute;
+  width: min(360px, calc(100% - 28px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 16px 22px 22px;
+  border: var(--line);
+  border-radius: 18px;
+  box-shadow: 0 12px 45px #00140d80;
+  background: #112421;
+}
+#tour-count {
+  color: var(--lime);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-size: 11px;
+}
+#tour-skip {
+  padding: 6px;
+  font-size: 12px;
+  color: #c4d2ce;
+  border: 0;
+  background: none;
+}
+#tour-skip:hover {
+  color: white;
+}
+#tour-title {
+  margin: 6px 0;
+  line-height: 1.15;
+}
+#tour-text {
+  margin-bottom: 18px;
+}
+#tour-back,
+#tour-next {
+  padding: 0 20px;
+  height: 42px;
+}
+#tour-next {
+  background: var(--lime);
+  color: var(--ink);
+  margin-left: auto;
+  min-width: 108px;
+}
+#tour-next:hover {
+  background: #d6ff75;
+}
+#timing-demo {
+  display: none;
+}
+#tour[data-target='timing'] #timing-demo {
+  display: grid;
+  place-items: center;
+  height: 108px;
+  margin-bottom: 14px;
+  background: #071713;
+  border-radius: 12px;
+  color: var(--lime);
+}
+#timing-demo i {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(#f34646 44%, transparent 48%);
+  border: 2px solid white;
+}
+#timing-demo i:before {
+  content: '';
+  position: absolute;
+  border: 3px solid var(--lime);
+  border-radius: 50%;
+  inset: -4px;
+}
+#timing-demo strong {
+  position: absolute;
+  transform: translateX(63px);
+}
+@media (max-height: 640px) {
+  #tour-card {
+    padding: 10px 16px 16px;
+    line-height: 1.4;
+  }
+  #tour-title {
+    font-size: 21px;
+  }
+  #tour-text {
+    margin-bottom: 12px;
+  }
+  main:has(#tour[open][data-target='power-control']) #aim {
+    bottom: var(--edge);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #timing-demo i:before {
+    animation: close-ring 2s linear infinite;
+  }
+  #timing-demo strong {
+    animation: swing-now 2s step-end infinite;
+  }
+}
+@keyframes close-ring {
+  0% {
+    inset: -34px;
+  }
+  65%,
+  100% {
+    inset: -4px;
+  }
+}
+@keyframes swing-now {
+  0% {
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+}
+#welcome.intro[open] {
+  display: flex;
+}
+#welcome.intro::backdrop {
+  background: linear-gradient(90deg, #061d19 15%, #061d19ed 30%, #061d1944 60%, transparent 85%);
+  backdrop-filter: none;
+}
+body:has(#welcome.intro[open]) canvas {
+  transform: translateX(14%);
+}
+.intro #player-form {
+  margin: auto 0;
+  width: min(350px, 100%);
+}
+.intro #welcome-title {
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  color: var(--lime);
+}
+.intro .brand {
+  margin-top: 8px;
+  font-size: clamp(66px, 9vw, 98px);
+  letter-spacing: -0.025em;
+  color: white;
+}
+.intro .brand svg {
+  width: 1.1em;
+  height: 1em;
+}
+#welcome-tip {
+  margin: 0 0 clamp(20px, 5vh, 44px);
+  font-size: 16px;
+}
+.intro .done {
+  font-size: 17px;
+  height: 54px;
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  #welcome.intro {
+    padding-inline: 5vw;
+  }
+  .intro #player-form {
+    width: 43vw;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body:has(#welcome.intro[open]) canvas {
+    transform: none;
+  }
+  #welcome.intro::backdrop {
+    background: linear-gradient(#061d19 2%, #061d19e6 40%, #061d19ad 54%, transparent 74%);
+  }
+  .intro #player-form {
+    margin: env(safe-area-inset-top) auto auto;
+  }
+  #welcome-tip {
+    font-size: 14px;
+    margin-bottom: 22px;
+  }
+}
+@media (max-height: 510px), (max-height: 740px) and (orientation: portrait) {
+  #welcome.intro {
+    padding-block: 14px;
+  }
+  .intro .brand {
+    font-size: 52px;
+  }
+  .intro .done {
+    height: 44px;
+    margin-top: 12px;
+  }
+  #welcome-tip {
+    display: none;
+  }
+  #player-skip {
+    margin-top: 6px;
+  }
+}
 .camera,
 #assists {
   position: relative;
@@ -947,12 +1253,6 @@ main[data-phase='bowling'] #feet:after {
   #expand {
     display: none;
   }
-  .brand svg {
-    display: none;
-  }
-  header {
-    gap: 4px;
-  }
 }
 @media (any-pointer: coarse), (max-width: 960px) {
   #legend,
@@ -996,7 +1296,8 @@ main[data-phase='bowling'] #feet:after {
     height: 42px;
     padding: 0 14px;
   }
-  main:not(.editing) #settings {
+  main:not(.editing) #settings,
+  main[data-phase='tour'] #settings {
     display: none;
   }
   #settings {
@@ -1009,10 +1310,6 @@ main[data-phase='bowling'] #feet:after {
   #legend,
   #bowl kbd {
     display: none;
-  }
-  .mode {
-    font-size: 14px;
-    padding-left: 14px;
   }
   header {
     gap: 14px;
@@ -1033,11 +1330,22 @@ main[data-phase='bowling'] #feet:after {
   :root {
     --edge: 16px;
   }
-  .mode {
+  header .brand span,
+  #player svg:last-child {
     display: none;
   }
   header {
     top: max(14px, env(safe-area-inset-top));
+    gap: 7px;
+  }
+  #player {
+    gap: 5px;
+    padding: 0 8px;
+    font-size: 12px;
+    height: 37px;
+  }
+  #player-label {
+    max-width: 10ch;
   }
   #center {
     bottom: max(28px, env(safe-area-inset-bottom));
@@ -1080,6 +1388,11 @@ main[data-phase='bowling'] #feet:after {
   #live {
     font-size: 13px;
     bottom: 34px;
+  }
+}
+@media (max-width: 360px) {
+  header .brand {
+    display: none;
   }
 }
 @media (max-height: 480px) {

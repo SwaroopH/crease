@@ -2,7 +2,8 @@ import { deliveryEditor } from './editor'
 import { lateralStep } from './batting'
 import { projectShot } from './outfield'
 import { coach, type Review } from './review'
-import { settings } from './settings'
+import { playerNameLimit, settings } from './settings'
+import { walkthrough } from './tour'
 import {
   cameraAngle,
   defaultAssists,
@@ -13,6 +14,41 @@ import {
 } from './simulation'
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
+
+function playerDialog() {
+  const dialog = el<HTMLDialogElement>('welcome')
+  const input = el<HTMLInputElement>('player-name')
+  const player = el('player')
+  const skip = el('player-skip')
+  input.maxLength = playerNameLimit
+
+  function showName() {
+    const label = settings.playerName() || 'Guest'
+    el('player-label').textContent = label
+    player.title = `Edit player: ${label}`
+    player.setAttribute('aria-label', player.title)
+  }
+  function open(intro: boolean) {
+    dialog.classList.toggle('intro', intro)
+    input.value = settings.playerName() ?? ''
+    el('name-hint').textContent = intro ? 'Saved only in this browser.' : 'Leave blank to play as a guest.'
+    el('player-submit').textContent = intro ? 'Enter the nets' : 'Save name'
+    skip.textContent = intro ? 'Play as guest' : 'Cancel'
+    skip.onclick = () => {
+      if (intro) settings.save({ playerName: '' })
+      dialog.close()
+    }
+    dialog.showModal()
+  }
+  el('player-form').onsubmit = () => {
+    settings.save({ playerName: input.value.trim() })
+    showName()
+  }
+  player.onclick = () => open(false)
+  showName()
+  if (settings.playerName() === undefined) open(true)
+  return dialog
+}
 
 function showDistance(p: Practice) {
   el('shot-distance').hidden = !p.hit
@@ -31,6 +67,7 @@ export function hud(
   review: (action: 'play' | 'inspect' | 'close') => void,
 ) {
   const main = document.querySelector('main')!
+  const welcome = playerDialog()
   const editor = deliveryEditor()
   const power = el<HTMLInputElement>('power')
   const loft = el<HTMLButtonElement>('loft')
@@ -62,6 +99,7 @@ export function hud(
     el('compare').setAttribute('aria-pressed', String(compare))
   }
   const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby=guide]')!
+  const tour = walkthrough(welcome, dialog)
   const options = el<HTMLDialogElement>('options')
   const assists = { ...defaultAssists }
   for (const key of Object.keys(assists) as (keyof Assists)[]) {
@@ -133,7 +171,7 @@ export function hud(
       return frozen
     },
     get paused() {
-      return dialog.open || options.open
+      return dialog.open || options.open || welcome.open || tour.open
     },
     begin(d: Delivery) {
       if (window.AudioContext) {
@@ -145,7 +183,7 @@ export function hud(
       phase = ''
     },
     show(p: Practice, handedness: number, playback?: Review) {
-      const current = playback ? 'review' : p.phase
+      const current = tour.open ? 'tour' : playback ? 'review' : p.phase
       if (current === 'follow' && p.hit) el('pace').textContent = `${p.travelled.toFixed(1)} m`
       const locked = !!playback || (p.phase !== 'result' && Number.isFinite(p.swing))
       if (power.disabled !== locked) power.disabled = loft.disabled = locked
@@ -157,6 +195,7 @@ export function hud(
       if (current !== phase) {
         phase = current
         main.dataset.phase = phase
+        if (phase === 'tour') el('action').textContent = 'Bowl ball'
         if (phase === 'result') {
           el('action').textContent = 'Next ball'
           el('inspect').hidden = !p.closestTime
