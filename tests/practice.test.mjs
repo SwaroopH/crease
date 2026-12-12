@@ -35,6 +35,7 @@ function play({
   move = 0,
   aim = 0,
   power = defaultPower,
+  loft = false,
   offset = 0,
   fps = 60,
   leave = false,
@@ -45,7 +46,7 @@ function play({
   game.start()
   game.input({ at: 0, step, move, aim, power })
   game.advance(0.5)
-  if (!leave) game.input({ at: game.ideal + offset, swing: true })
+  if (!leave) game.input({ at: game.ideal + offset, swing: true, loft })
   for (let frame = 1; frame <= 5 * fps; frame++) game.advance(frame / fps)
   check(game.phase === 'result', 'Unfinished delivery')
   return game
@@ -224,6 +225,45 @@ const toe = play({ length: 'Full' })
 const drive = play()
 const soft = play({ power: 0 })
 const hard = play({ power: 100 })
+for (const shot of [{}, cover, pull, { length: 'Full', line: 'Leg', style: 'Spin', aim: 1.85, step: 1 }]) {
+  const flat = play(shot)
+  const lofted = play({ ...shot, loft: true })
+  check(
+    flat.impact.launch < 0 && lofted.impact.launch > 20 && lofted.ball.y > flat.ball.y + 1,
+    `${flat.shot} did not separate grounded and lofted trajectories`,
+  )
+  check(
+    flat.shot === lofted.shot &&
+      flat.ideal === lofted.ideal &&
+      direction(flat.angle) === direction(lofted.angle),
+    'Loft changed stroke, timing cue or intended sector',
+  )
+  const review = new Review(lofted)
+  review.advance(20)
+  check(
+    JSON.stringify(review.actual) === JSON.stringify(lofted) &&
+      JSON.stringify(lofted) === JSON.stringify(play({ ...shot, loft: true, fps: 30 })) &&
+      review.ghost?.loft,
+    'Loft lost during playback, reference shot or frame rate change',
+  )
+}
+const loftDrive = play({ loft: true })
+check(
+  play({ loft: true, offset: -0.02 }).impact.launch > loftDrive.impact.launch &&
+    play({ loft: true, offset: 0.02 }).impact.launch < loftDrive.impact.launch,
+  'Mistiming did not affect loft angle',
+)
+check(
+  hard.impact.launch < 0 &&
+    play({ loft: true, power: 0 }).impact.launch > 20 &&
+    play({ loft: true, power: 100 }).ball.y > loftDrive.ball.y,
+  'Power should control carry independently of loft selection',
+)
+check(
+  play({ aim: Math.PI }).impact.launch > 20 &&
+    play({ aim: Math.PI, step: 1, length: 'Full' }).impact.launch > 30,
+  'Ramps and scoops lost their natural lift',
+)
 for (const [ms, power] of [
   [0, 10],
   [300, 50],
@@ -414,6 +454,9 @@ for (const attempt of [
   drive,
   soft,
   hard,
+  loftDrive,
+  play({ ...cover, loft: true }),
+  play({ ...pull, loft: true }),
   pose,
   miss,
   play(pull),

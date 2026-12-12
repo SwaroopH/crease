@@ -145,14 +145,21 @@ export class Lane {
       const tv = this.view === 'tv'
       const f = clamp((time - p.contactTime) / (tv ? 0.21 : p.velocity.z < 0 ? 0.085 : 0.13), 0, 1)
       const blend = f * f * (3 - 2 * f)
-      if (tv) camera.position.z -= Math.min(14, 21 - z) * blend
+      // Rise and pull back to keep the net and horizon in view. Leave
+      // room for the result panel above the ball on portrait phones.
+      const rise = Math.max(0, y - 2.5)
+      const aerial = clamp(rise / 6, 0, 1)
+      const chase = blend * (1 - 0.8 * aerial)
+      if (tv) camera.position.z -= Math.min(14, 21 - z) * chase
       else {
         // Retreat with shots behind the wicket so they cannot overtake the shoulder camera.
-        camera.position.z += (clamp(z - 4, 0, 14) + Math.min(0, z - 1.35)) * blend
+        camera.position.z += clamp(z - 4, 0, 14) * chase + Math.min(0, z - 1.35) * blend
         camera.position.x += x * 0.52 * blend
       }
-      camera.position.y += (tv ? 0.9 : 1.6) * blend
-      camera.lookAt(x * blend, y * blend, target.z + (z - target.z) * blend)
+      camera.position.y += ((tv ? 0.9 : 1.6) + 0.84 * rise) * blend
+      const framing = camera.position.distanceTo(this.ball.position) * Math.tan((camera.fov * Math.PI) / 360)
+      const offset = (camera.aspect < 0.8 ? 0.1 : 0.38) * framing * aerial
+      camera.lookAt(x * blend, (y - offset) * blend, target.z + (z - target.z) * blend)
     }
     const size = camera.position.distanceTo(this.ball.position) * Math.tan((camera.fov * Math.PI) / 360)
     const enlargement = clamp(Math.abs(z - p.depth) / 2, 0, 1)

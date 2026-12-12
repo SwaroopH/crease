@@ -26,6 +26,16 @@ export function controls(
   const keys = new Set<string>()
   const stick = document.querySelector<HTMLElement>('#feet')!
   const dial = document.querySelector<SVGSVGElement>('#field')!
+  const loft = document.querySelector<HTMLButtonElement>('#loft')!
+  let loftOn = settings.flag('loft')
+  loft.setAttribute('aria-pressed', String(loftOn))
+  loft.onclick = () => {
+    loftOn = !loftOn
+    loft.setAttribute('aria-pressed', String(loftOn))
+    settings.save({ loft: loftOn })
+  }
+  // Sample Shift on the actual swing event, not when charging or aiming starts.
+  const swingAction = (e: PointerEvent) => ({ swing: true, loft: loftOn || e.shiftKey })
   const power = document.querySelector<HTMLInputElement>('#power')!
   const powerValue = document.querySelector<HTMLOutputElement>('#power-value')!
   const chargeMode = document.querySelector<HTMLInputElement>('#charge-mode')!
@@ -92,6 +102,10 @@ export function controls(
     send({ move, step }, time)
   }
   function keyboard(e: KeyboardEvent) {
+    if (e.key === 'Shift') {
+      loft.classList.toggle('held', e.shiftKey)
+      return
+    }
     if (e.type === 'keydown' && (paused() || e.target instanceof HTMLSelectElement)) return
     if (e.type === 'keydown' && (e.code === 'KeyQ' || e.code === 'KeyE')) {
       if (
@@ -123,7 +137,7 @@ export function controls(
     if (e.pointerType !== 'mouse' || paused() || footId !== undefined || batId !== undefined) return
     const { x, y } = lane.aimOrigin
     angle = pointerAim(e.clientX - x, e.clientY - y, lane.handedness, angle)
-    send({ aim: angle, swing, ...charge }, e.timeStamp)
+    send(swing ? { aim: angle, ...swingAction(e), ...charge } : { aim: angle }, e.timeStamp)
   }
   canvas.onpointermove = (e) => point(e)
   canvas.onpointerdown = (e) => {
@@ -197,7 +211,7 @@ export function controls(
     if (e.pointerId !== batId) return
     target(e)
     batId = undefined
-    send({ swing: true }, e.timeStamp)
+    send(swingAction(e), e.timeStamp)
   }
   dial.onlostpointercapture = dial.onpointercancel = (e) => {
     if (e.pointerId === batId) batId = undefined
@@ -205,6 +219,7 @@ export function controls(
   document.addEventListener('visibilitychange', cancelCharge)
   window.addEventListener('blur', () => {
     cancelCharge()
+    loft.classList.remove('held')
     footId = batId = undefined
     keys.clear()
     footwork(0, 0, performance.now())

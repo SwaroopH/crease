@@ -20,6 +20,7 @@ export function hud(
   const main = document.querySelector('main')!
   const editor = deliveryEditor()
   const power = el<HTMLInputElement>('power')
+  const loft = el<HTMLButtonElement>('loft')
   el('bowl').onclick = () => start(false)
   el('repeat').onclick = () => start(true)
   el('adjust').onclick = () => main.classList.toggle('editing')
@@ -133,7 +134,7 @@ export function hud(
     show(p: Practice, handedness: number, playback?: Review) {
       const current = playback ? 'review' : p.phase
       const locked = !!playback || (p.phase !== 'result' && Number.isFinite(p.swing))
-      if (power.disabled !== locked) power.disabled = locked
+      if (power.disabled !== locked) power.disabled = loft.disabled = locked
       if (playback) {
         el('compare').hidden = !playback.ghost
         const text = p.phase === 'result' ? 'Restart' : frozen ? 'Resume' : 'Pause'
@@ -157,8 +158,10 @@ export function hud(
           el('feedback').textContent = `${timing}${p.hit ? ` · ${direction(p.angle)}` : ''}`
           const stats = el('shot-stats')
           stats.hidden = !Number.isFinite(p.swing)
-          const exit = p.impact ? ` · Exit speed ${Math.round(p.impact.speed * 3.6)} km/h` : ''
-          stats.textContent = `Power ${p.power}%${p.overcharge ? ' · Overcharged' : ''}${exit}`
+          const exit = p.impact
+            ? ` · Exit speed ${Math.round(p.impact.speed * 3.6)} km/h · Launch ${Math.round(p.impact.launch)}°`
+            : ''
+          stats.textContent = `${p.loft ? 'Lofted · ' : ''}Power ${p.power}%${p.overcharge ? ' · Overcharged' : ''}${exit}`
           el('tip').textContent = coach(p)
           el('tick').hidden = !Number.isFinite(ms)
           el('tick').style.left = `${Math.min(99, Math.max(1, 50 + p.timing / 5))}%`
@@ -182,7 +185,9 @@ export function hud(
       const call = p.hit
         ? 'Contact'
         : p.elapsedSwing >= 0
-          ? 'Swing'
+          ? p.loft
+            ? 'Lofted swing'
+            : 'Swing'
           : p.flight < 0
             ? 'Run-up'
             : p.flight < p.path.bounce

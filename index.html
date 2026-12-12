@@ -130,6 +130,17 @@
       <div id="feet" aria-label="Footwork"><span></span></div>
       <div id="aim" aria-label="Shot direction">
         <div id="power-control">
+          <button
+            id="loft"
+            aria-pressed="false"
+            title="Toggle loft for every shot, or hold Shift for one swing"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 19Q11 0 21 7" stroke-dasharray="3 3" />
+              <circle cx="20" cy="7" r="3" fill="currentColor" />
+            </svg>
+            Loft <kbd>Shift</kbd>
+          </button>
           <div class="row">
             <label id="power-label" for="power">Dial power</label>
             <output id="power-value" for="power"></output>
@@ -238,6 +249,10 @@
           Move the mouse around the batter’s arrow or drag around the right dial. Aim toward the bowler for a
           drive, sideways for a square shot, or behind the batter for a glance, late cut or scoop. Straight is
           up in High and Shoulder, down in TV. Footwork and the delivery determine the stroke.
+        </p>
+        <p>
+          Hold Shift when you swing to loft one shot, or tap Loft above the dial to keep it on. Normal shots
+          stay low, except for scoops and ramps. Power controls pace; timing affects launch angle.
         </p>
         <h3>3. Set your power</h3>
         <p>

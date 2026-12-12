@@ -489,6 +489,39 @@ kbd {
   font-size: 12px;
   cursor: default;
 }
+#loft {
+  width: 100%;
+  min-height: 36px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  gap: 5px;
+}
+#loft svg {
+  width: 18px;
+  height: 18px;
+}
+#loft kbd {
+  width: auto;
+  padding: 0 5px;
+  margin-left: 3px;
+}
+#loft[aria-pressed='true'],
+#loft.held {
+  color: var(--ink);
+  background: var(--lime);
+}
+#loft:is([aria-pressed='true'], .held) kbd {
+  background: #10211412;
+  border-color: #10211444;
+}
+@media (pointer: coarse) {
+  #loft {
+    min-height: 42px;
+  }
+  #loft kbd {
+    display: none;
+  }
+}
 #power-value {
   font-weight: 850;
   font-size: 14px;
@@ -504,6 +537,7 @@ kbd {
 }
 #shot-stats {
   color: var(--lime);
+  text-wrap: balance;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   margin: 4px 0 2px;

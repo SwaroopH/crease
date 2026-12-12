@@ -22,12 +22,13 @@ Keep the defaults: **90 km/h, Middle, Good**. Select **Bowl ball** or press **Sp
 - **Keyboard and mouse:** Hold **W/S** for front/back foot and **A/D** to move across the crease. Hold the left mouse button on the pitch to charge. Keep aiming through 360° around the batter’s white dot, then **release** as the timing ring around the ball closes.
 - **Charge meter:** Tap for a soft shot, or hold for **0.3 s** (50%), **0.6 s** (80%) or **0.9 s** (100%). The meter around the batter changes from green to yellow, then red if you hold past full power. Overcharging narrows the timing window and pulls the shot toward leg. The hold uses real time even with slow deliveries.
 - **Mouse or touch pads:** Drag the left pad to plant a stance. Release to keep it, drag again to adjust, or tap the center to reset. Drag in any direction from the center of the right dial and release to swing. With two thumbs, you can still change your footwork while aiming.
-- **Fixed power:** The right dial always uses the slider or **Q/E** (5% steps). Turn off **Assists → Hold mouse to charge** to use that same power when clicking the pitch. In this mode the swing starts on press. **65%** is the standard shot. Ease off for a shorter follow-through, lower flight and more forgiving timing. Hit harder for extra pace and loft.
+- **Fixed power:** The right dial always uses the slider or **Q/E** (5% steps). Turn off **Assists → Hold mouse to charge** to use that same power when clicking the pitch. In this mode the swing starts on press. **65%** is the standard shot. Ease off for a shorter follow-through and more forgiving timing. Hit harder for extra pace.
+- **Loft:** Hold **Shift** when you release the mouse or dial (when you click in fixed mode) to lift one shot. Tap **Loft** above the power slider to keep it on until you tap again. Ordinary drives, pulls and cuts stay low even at full power. Scoops and ramps naturally lift the ball.
 - **Camera:** In High and Shoulder, aim up for straight, right for point, left for square leg and down for shots behind the keeper. TV turns the field 180°, so straight is down and behind the keeper is up.
 
 You get one swing per ball. Only the timing ring is enabled by default. **Assists** lets you independently switch on a bounce marker, automatic lateral positioning, automatic front/back foot selection, a wider timing window and 65% delivery speed. Changes apply to the next attempt.
 
-Crease saves the mouse control mode, fixed power, delivery settings, spell progress, assists, sound, live and replay cameras, and the ghost toggle in this browser’s local storage. Refreshing returns you to the ready screen. If storage is blocked, your settings last only for the current session.
+Crease saves the mouse control mode, fixed power, Loft toggle, delivery settings, spell progress, assists, sound, live and replay cameras, and the ghost toggle in this browser’s local storage. Refreshing returns you to the ready screen. If storage is blocked, your settings last only for the current session.
 
 Start your step before the ring closes. The batter taps the bat during the run-up, shifts weight forward and lifts the bat as the delivery approaches. Swinging mid-step commits you to the reach you have at that instant. The raised foot lands, but you lose power and control. The wider timing assist adjusts the backlift without making the bat wider.
 
@@ -36,6 +37,7 @@ Start your step before the ring closes. The batter taps the bat during the run-u
 Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, speed (60–150 km/h), line, length and movement. Swing curves in flight; seam and spin deviate after the bounce. Fine-tune the line and bounce distance in centimeters. Negative line or movement values point toward off, positive toward leg.
 
 - **Cover drive:** In High view choose **Off / Full / Swing**, with 20 cm toward off. Step forward and right, then aim toward cover.
+- **Lofted drive:** Choose **Middle / Full / Pace**, step forward and aim straight. Play once normally, then repeat at the same power with **Shift** held at release. Compare launch angles. Early swings tend to send the ball higher; late swings flatten the shot.
 - **Back-foot pull:** Choose **Leg / Short / Pace**. Step back and aim left toward square leg.
 - **Late cut:** Choose **Off / Short / Pace**. Step back and aim down and right toward backward point.
 - **Sweep or reverse sweep:** Choose **Full / Spin** with zero deviation. Step forward and aim just behind square, left for a leg-side sweep on **Leg** or right for a reverse sweep on **Off**.
@@ -49,7 +51,7 @@ Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, 
 
 ## Review a shot
 
-The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, contact quality, early/late timing and one coaching tip.
+The arrow shows your intended direction. The game chooses a stroke based on that direction, your stance and the delivery. The report shows the stroke and actual direction on contact, power, exit speed, launch angle, contact quality, early/late timing and one coaching tip. A negative angle means the ball left the bat toward the ground.
 
 Choose **Replay** to watch at quarter speed. The default **Side-on** camera shows your footwork and bat path through the finish. Select **Contact** to freeze the first touch of the ball or **Closest** to inspect a missed swing. You can switch cameras while paused and toggle **Ghost** to compare against a simulated reference shot when available. **Back** restores your live camera and the same result without consuming a ball.
 

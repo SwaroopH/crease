@@ -141,6 +141,7 @@ export function battingPose(p: Practice, time = p.time) {
   const ramp = plane === swingPlanes.ramp
   const scoop = plane === swingPlanes.scoop || ramp
   const cross = sweep || plane === swingPlanes.cross
+  const loft = p.loft ? 1 : 0
   const elapsed = time - p.swing
   // A wide window lets the batter wait on an early swing or shorten the
   // backlift into a late block. It never increases the size of the blade.
@@ -199,7 +200,7 @@ export function battingPose(p: Practice, time = p.time) {
   const pitch = arc(
     guardPitch + 0.14 * tap + 0.24 * forward + load * (2.2 - guardPitch) - check * 2.02,
     plane.contact,
-    plane.finish,
+    plane.finish - 0.22 * loft,
     plane.rate,
   )
   const bank = arc(
@@ -241,8 +242,8 @@ export function battingPose(p: Practice, time = p.time) {
     arc(
       0.69 + 0.075 * forward + 0.39 * load - (0.08 + 0.22 * step) * check,
       contact.y,
-      sweep ? 0.97 : cross ? 1.32 : 1.49,
-      cross ? 0.25 : 0.5,
+      (sweep ? 0.97 : cross ? 1.32 : 1.49) + 0.18 * loft,
+      (cross ? 0.25 : 0.5) + 0.65 * loft,
     ),
     arc(
       guardZ + 0.045 * tap + (1.17 + 0.19 * step - guardZ) * load - 0.37 * check,

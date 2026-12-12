@@ -36,6 +36,7 @@ export type Action = {
   aim?: number
   power?: number
   overcharge?: number
+  loft?: boolean
   swing?: boolean
   appliedAt?: number
 }
@@ -148,21 +149,23 @@ function stroke(aim: number, step: number, ball: Point, style?: Style) {
 }
 
 type Stroke = ReturnType<typeof stroke>
-const strokes: Record<Stroke, { power: number; lift: number }> = {
-  'Straight drive': { power: 1, lift: 3 },
-  'Cover drive': { power: 1, lift: 3 },
-  'On drive': { power: 1, lift: 3 },
-  'Square drive': { power: 0.88, lift: 2 },
-  Scoop: { power: 0.5, lift: 9 },
-  Ramp: { power: 0.56, lift: 7 },
-  Sweep: { power: 0.82, lift: 2 },
-  'Reverse sweep': { power: 0.74, lift: 2 },
-  Glide: { power: 0.52, lift: 1.6 },
-  'Late cut': { power: 0.67, lift: 2 },
-  Cut: { power: 0.92, lift: 2.5 },
-  Pull: { power: 1.03, lift: 4.8 },
-  'Leg glance': { power: 0.58, lift: 1.9 },
-  Flick: { power: 0.8, lift: 3 },
+// Loft angles in degrees for centred contact. Flatter square shots travel
+// faster across the pitch; scoops and ramps naturally clear the keeper.
+const strokes: Record<Stroke, { power: number; loft: number }> = {
+  'Straight drive': { power: 1, loft: 32 },
+  'Cover drive': { power: 1, loft: 30 },
+  'On drive': { power: 1, loft: 32 },
+  'Square drive': { power: 0.88, loft: 24 },
+  Scoop: { power: 0.5, loft: 52 },
+  Ramp: { power: 0.56, loft: 46 },
+  Sweep: { power: 0.82, loft: 29 },
+  'Reverse sweep': { power: 0.74, loft: 27 },
+  Glide: { power: 0.52, loft: 26 },
+  'Late cut': { power: 0.67, loft: 22 },
+  Cut: { power: 0.92, loft: 22 },
+  Pull: { power: 1.03, loft: 28 },
+  'Leg glance': { power: 0.58, loft: 26 },
+  Flick: { power: 0.8, loft: 31 },
 }
 
 export class Practice {
@@ -176,6 +179,7 @@ export class Practice {
   aim = 0
   power = defaultPower
   overcharge = 0
+  loft = false
   swing = Infinity
   shot: Stroke | null = null
   ball: Point
@@ -187,7 +191,7 @@ export class Practice {
   closestTime = 0
   readonly history: Action[] = []
   offset: { dx: number; dy: number } | null = null
-  impact: { across: number; along: number; speed: number } | null = null
+  impact: { across: number; along: number; speed: number; launch: number } | null = null
   private closest = Infinity
   private stopped = false
   contactError = Infinity
@@ -275,6 +279,7 @@ export class Practice {
         this.power = clamp(action.power, 0, 100)
       if (action.swing) {
         this.swing = action.at
+        this.loft = action.loft ?? false
         this.overcharge = clamp(action.overcharge ?? 0, 0, 1)
         this.imbalance = this.stance.imbalance
         this.shot = stroke(
@@ -345,7 +350,7 @@ export class Practice {
     // deterministic so an identical release plays back identically.
     const drift = 0.26 * this.overcharge
     this.angle = wrapAngle(this.aim + 0.16 * faceTurn - error * 3 + 0.52 * edge + 0.04 * incoming.x + drift)
-    const { power: strokePower, lift } = strokes[this.shot!]
+    const { power: strokePower, loft } = strokes[this.shot!]
     const closing = Math.max(0, -incoming.dot(face))
     const batSpeed = clamp(batVelocity.dot(face), 0, 19)
     const transfer = (1 - 0.55 * miss ** 2) * (1 - 0.25 * this.imbalance)
@@ -356,13 +361,19 @@ export class Practice {
     const soft = Math.max(0, -effort)
     const speed =
       (11 + 0.46 * closing + 1.06 * batSpeed) * strokePower * transfer * (1 + 0.19 * boost - 0.52 * soft)
-    const launch = lift + 2 * face.y + 1.5 * along - error * 20 + 0.08 * incoming.y
+    // Redirect the same exit speed rather than giving a lofted ball extra
+    // energy. Early swings open the face, late ones flatten the launch.
+    const natural = this.shot === 'Scoop' || this.shot === 'Ramp'
+    const target = this.loft ? loft : natural ? loft - 15 : -6
+    const launch = clamp(target + 6 * along - 16 * (error / this.window) + 3 * face.y, -25, 70)
+    const elevation = (launch * Math.PI) / 180
+    const horizontal = speed * Math.cos(elevation)
     this.velocity = {
-      x: Math.sin(this.angle) * speed,
-      y: clamp((launch * (1 - 0.8 * soft) + 5 * boost * strokePower) * transfer, 0.5, 11),
-      z: Math.cos(this.angle) * speed,
+      x: Math.sin(this.angle) * horizontal,
+      y: Math.sin(elevation) * speed,
+      z: Math.cos(this.angle) * horizontal,
     }
-    this.impact = { across, along, speed: Math.hypot(speed, this.velocity.y) }
+    this.impact = { across, along, speed, launch }
     this.phase = 'follow'
     this.follow(this.time - this.contactTime)
     return true

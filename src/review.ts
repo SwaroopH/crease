@@ -48,7 +48,7 @@ export function reference(p: Practice) {
       for (const aim of [p.aim, aligned, behind]) {
         const trial = replay(p, [{ at: 0, step, move, aim, power: p.power }])
         trial.advance(0.5)
-        trial.input({ at: trial.ideal, swing: true })
+        trial.input({ at: trial.ideal, swing: true, loft: p.loft })
         trial.advance(4)
         const cost = trial.contactError + 0.09 * Math.abs(wrapAngle(aim - p.aim))
         // A near-perfect shot can have slightly less height error than an on-time one.
