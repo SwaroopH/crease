@@ -92,15 +92,17 @@ export class Footwork {
 
 // Two cubic arcs share a velocity at contact. The grip and wrists can lead
 // the blade into the ball without stopping or changing direction on impact.
-function swingArc(elapsed: number, delay: number) {
+function swingArc(elapsed: number, delay: number, effort: number) {
   const before = elapsed < delay
   const duration = before ? delay : finishDuration
   const t = unit((before ? elapsed : elapsed - delay) / duration)
   const progress = ease(t)
-  const tangent = duration * t * (1 - t) * (before ? -t : 1 - t)
+  // Change bat speed through the ball without moving the cue or contact pose.
+  const tangent = duration * t * (1 - t) * (before ? -t : 1 - t) * (1 + 0.33 * effort)
+  const extension = 1 + 0.55 * Math.min(0, effort)
   return (start: number, impact: number, end: number, velocity: number) => {
     const from = before ? start : impact
-    const to = before ? impact : end
+    const to = before ? impact : impact + (end - impact) * extension
     return from + (to - from) * progress + velocity * tangent
   }
 }
@@ -153,9 +155,9 @@ export function battingPose(p: Practice, time = p.time) {
   const press = pulse((prep + 0.89) / 0.57)
   const load = ease(unit((prep + 0.56) / 0.42))
   const check = p.assists.wide ? ease(unit((prep - 0.02) / 0.12)) : 0
-  const arc = swingArc(elapsed, delay)
+  const arc = swingArc(elapsed, delay, p.effort)
   const drive = ease(unit(elapsed / delay))
-  const finish = ease(unit((elapsed - delay) / finishDuration))
+  const finish = ease(unit((elapsed - delay) / finishDuration)) * (1 + 0.4 * Math.min(0, p.effort))
   const turn = (cross ? side : 0.8) * (0.32 * drive + 0.66 * finish)
   const hinge = drive * (1 - finish)
   const crouch = (sweep ? 0.215 : scoop ? 0.155 : 0.075 * Math.max(0, step)) * drive * (1 - 0.6 * finish)

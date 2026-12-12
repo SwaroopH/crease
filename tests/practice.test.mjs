@@ -1,6 +1,7 @@
 import {
   Practice,
   defaultBall,
+  defaultPower,
   lengths,
   lines,
   trajectory,
@@ -11,7 +12,7 @@ import {
   cameraAngle,
   wrapAngle,
 } from '../src/simulation.ts'
-import { pointerAim } from '../src/input.ts'
+import { chargeAt, pointerAim } from '../src/input.ts'
 import {
   armLength,
   ballRadius,
@@ -33,6 +34,7 @@ function play({
   step = 0,
   move = 0,
   aim = 0,
+  power = defaultPower,
   offset = 0,
   fps = 60,
   leave = false,
@@ -41,7 +43,7 @@ function play({
 } = {}) {
   const game = new Practice({ ...defaultBall, ...settings }, assists)
   game.start()
-  game.input({ at: 0, step, move, aim })
+  game.input({ at: 0, step, move, aim, power })
   game.advance(0.5)
   if (!leave) game.input({ at: game.ideal + offset, swing: true })
   for (let frame = 1; frame <= 5 * fps; frame++) game.advance(frame / fps)
@@ -220,6 +222,83 @@ check(!crossFace(halfWidth + ballRadius + 0.0001).hit, 'Air outside the edge cou
 const edge = play({ lineCm: 8 })
 const toe = play({ length: 'Full' })
 const drive = play()
+const soft = play({ power: 0 })
+const hard = play({ power: 100 })
+for (const [ms, power] of [
+  [0, 10],
+  [300, 50],
+  [600, 80],
+  [900, 100],
+]) {
+  const charge = chargeAt(ms)
+  check(charge.power === power && charge.overcharge === 0, `Wrong charge at ${ms} ms`)
+}
+function chargedDrive(ms, fps) {
+  const game = new Practice(defaultBall)
+  game.start()
+  game.input({ at: 0, aim: 1, power: 25 })
+  game.input({ at: game.ideal, aim: 0, swing: true, ...chargeAt(ms) })
+  for (let frame = 1; frame <= 5 * fps; frame++) game.advance(frame / fps)
+  return game
+}
+const peak = chargedDrive(900, 30)
+const over = chargedDrive(1200, 30)
+const maxDrift = chargedDrive(2000, 30)
+check(
+  peak.impact.speed === hard.impact.speed && peak.timing === 0 && peak.aim === 0,
+  'Release must set the final aim, timing and power',
+)
+check(
+  over.power === 100 &&
+    over.overcharge === 0.5 &&
+    maxDrift.overcharge === 1 &&
+    peak.angle < over.angle &&
+    over.angle < maxDrift.angle &&
+    peak.window > over.window &&
+    coach(over).includes('Overcharged'),
+  'Excess hold should cost accuracy gradually without adding power',
+)
+const overReplay = replay(over)
+overReplay.advance(5)
+check(
+  JSON.stringify(over) === JSON.stringify(overReplay) &&
+    JSON.stringify(over) === JSON.stringify(chargedDrive(1200, 60)),
+  'Overcharge changed with frame rate or replay',
+)
+check(
+  soft.impact.speed < drive.impact.speed &&
+    drive.impact.speed < hard.impact.speed &&
+    soft.ball.y < drive.ball.y &&
+    drive.ball.y < hard.ball.y,
+  'Power should change exit speed and carry',
+)
+check(
+  soft.goodTiming > drive.goodTiming &&
+    drive.goodTiming > hard.goodTiming &&
+    hard.ideal === soft.ideal &&
+    hard.quality === soft.quality &&
+    soft.pose.sweet.y < hard.pose.sweet.y,
+  'Power should trade timing tolerance for a bigger finish without moving the cue',
+)
+const adjusted = new Practice(defaultBall)
+adjusted.start()
+adjusted.input({ at: 0, power: 0 })
+adjusted.input({ at: adjusted.ideal - 0.02, power: 100 })
+adjusted.input({ at: adjusted.ideal, swing: true })
+adjusted.input({ at: adjusted.ideal + 0.02, power: 0 })
+adjusted.advance(5)
+check(adjusted.power === 100 && adjusted.impact.speed === hard.impact.speed, 'Power not locked at swing')
+const powerReview = new Review(adjusted)
+powerReview.advance(20)
+check(
+  JSON.stringify(powerReview.actual) === JSON.stringify(adjusted) && powerReview.ghost?.power === 100,
+  'Replay or ghost lost the committed power',
+)
+check(
+  JSON.stringify(play({ power: 0, fps: 30 })) === JSON.stringify(soft) &&
+    JSON.stringify(play({ ...pull, power: 100, fps: 30 })) === JSON.stringify(play({ ...pull, power: 100 })),
+  'Power depended on frame rate',
+)
 check(
   edge.impact.speed < drive.impact.speed && Math.abs(edge.angle) > Math.abs(drive.angle),
   'Edge did not lose pace and deflect',
@@ -333,6 +412,8 @@ for (const stance of [drive, pose, play(pull)]) {
 
 for (const attempt of [
   drive,
+  soft,
+  hard,
   pose,
   miss,
   play(pull),

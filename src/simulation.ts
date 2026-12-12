@@ -34,6 +34,8 @@ export type Action = {
   move?: number
   step?: number
   aim?: number
+  power?: number
+  overcharge?: number
   swing?: boolean
   appliedAt?: number
 }
@@ -48,6 +50,7 @@ export const defaultAssists = {
 export type Assists = typeof defaultAssists
 export type Quality = 'Clean' | 'Middled' | 'Edge' | 'Missed' | 'Bowled' | 'Left'
 export const defaultBall: Delivery = { speed: 90, line: 'Middle', length: 'Good' }
+export const defaultPower = 65
 export const RUN_UP = 1.65
 export function playTime(seconds: number, slow: boolean) {
   return slow && seconds > RUN_UP ? RUN_UP + (seconds - RUN_UP) * 0.65 : seconds
@@ -171,6 +174,8 @@ export class Practice {
   readonly stance = new Footwork()
   imbalance = 0
   aim = 0
+  power = defaultPower
+  overcharge = 0
   swing = Infinity
   shot: Stroke | null = null
   ball: Point
@@ -215,8 +220,13 @@ export class Practice {
   get cueRemaining() {
     return this.ideal - this.time
   }
+  // Signed effort relative to the stock swing: -1 is soft hands, +1 is full power.
+  get effort() {
+    const delta = this.power - defaultPower
+    return delta / (delta < 0 ? defaultPower : 100 - defaultPower)
+  }
   get window() {
-    return this.assists.wide ? 0.18 : 0.12
+    return (this.assists.wide ? 0.18 : 0.12) * (1 - 0.25 * this.effort) * (1 - 0.3 * this.overcharge)
   }
   get goodTiming() {
     return this.window * middledLimit
@@ -261,8 +271,11 @@ export class Practice {
       this.move = action.move ?? this.move
       this.stride = action.step ?? this.stride
       this.aim = action.aim ?? this.aim
+      if (action.power !== undefined && Number.isFinite(action.power))
+        this.power = clamp(action.power, 0, 100)
       if (action.swing) {
         this.swing = action.at
+        this.overcharge = clamp(action.overcharge ?? 0, 0, 1)
         this.imbalance = this.stance.imbalance
         this.shot = stroke(
           this.aim,
@@ -328,18 +341,28 @@ export class Practice {
     // redirect it. Keep a centred hit predictable even for a rearward stroke.
     const faceTurn = Math.atan2(face.x, face.z)
     const edge = across ** 3
-    this.angle = wrapAngle(this.aim + 0.16 * faceTurn - error * 3 + 0.52 * edge + 0.04 * incoming.x)
-    const { power, lift } = strokes[this.shot!]
+    // Holding past peak power pulls the shot towards leg. Keep the drift
+    // deterministic so an identical release plays back identically.
+    const drift = 0.26 * this.overcharge
+    this.angle = wrapAngle(this.aim + 0.16 * faceTurn - error * 3 + 0.52 * edge + 0.04 * incoming.x + drift)
+    const { power: strokePower, lift } = strokes[this.shot!]
     const closing = Math.max(0, -incoming.dot(face))
     const batSpeed = clamp(batVelocity.dot(face), 0, 19)
     const transfer = (1 - 0.55 * miss ** 2) * (1 - 0.25 * this.imbalance)
-    const speed = (11 + 0.46 * closing + 1.06 * batSpeed) * power * transfer
-    this.impact = { across, along, speed }
+    // Even a dead bat redirects incoming pace. Extra effort adds carry, but
+    // only well-timed contact transfers the full benefit of a big swing.
+    const effort = this.effort
+    const boost = Math.max(0, effort) * (1 - miss ** 2)
+    const soft = Math.max(0, -effort)
+    const speed =
+      (11 + 0.46 * closing + 1.06 * batSpeed) * strokePower * transfer * (1 + 0.19 * boost - 0.52 * soft)
+    const launch = lift + 2 * face.y + 1.5 * along - error * 20 + 0.08 * incoming.y
     this.velocity = {
       x: Math.sin(this.angle) * speed,
-      y: clamp((lift + 2 * face.y + 1.5 * along - error * 20 + 0.08 * incoming.y) * transfer, 0.5, 11),
+      y: clamp((launch * (1 - 0.8 * soft) + 5 * boost * strokePower) * transfer, 0.5, 11),
       z: Math.cos(this.angle) * speed,
     }
+    this.impact = { across, along, speed: Math.hypot(speed, this.velocity.y) }
     this.phase = 'follow'
     this.follow(this.time - this.contactTime)
     return true

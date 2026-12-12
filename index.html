@@ -9,7 +9,7 @@
   <body>
     <canvas id="view" aria-label="3D cricket practice lane"></canvas>
     <main>
-      <div id="bearing" hidden aria-hidden="true"></div>
+      <div id="bearing" hidden aria-hidden="true"><span id="charge" hidden></span></div>
       <div id="cue" hidden aria-hidden="true"></div>
       <header>
         <div class="brand">
@@ -129,6 +129,13 @@
       <button id="adjust">Delivery</button>
       <div id="feet" aria-label="Footwork"><span></span></div>
       <div id="aim" aria-label="Shot direction">
+        <div id="power-control">
+          <div class="row">
+            <label id="power-label" for="power">Dial power</label>
+            <output id="power-value" for="power"></output>
+          </div>
+          <input id="power" type="range" min="0" max="100" step="5" aria-keyshortcuts="Q E" />
+        </div>
         <svg viewBox="0 0 120 120" id="field" aria-hidden="true">
           <g fill="none" stroke="white">
             <circle cx="60" cy="60" r="58" stroke-opacity=".6" />
@@ -154,6 +161,7 @@
               <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6M10 9l5 3-5 3z" /></svg>Replay
             </button>
           </div>
+          <div id="shot-stats" hidden></div>
           <div class="row" id="timing">
             <span>Early</span>
             <div id="track"><i id="tick"></i></div>
@@ -177,13 +185,15 @@
         </div>
         <div id="legend">
           <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Footwork</span>
+          <span><kbd>Q</kbd><kbd>E</kbd> <span id="power-hint"></span></span>
           <span
             ><svg viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0ZM12 6v4" /></svg>360°
             aim</span
           >
           <span
-            ><svg viewBox="0 0 24 24"><path d="M4 3l16 9-7 1 4 7-3 1-4-7-4 5z" /></svg>Click to swing</span
-          >
+            ><svg viewBox="0 0 24 24"><path d="M4 3l16 9-7 1 4 7-3 1-4-7-4 5z" /></svg
+            ><span id="swing-hint"></span
+          ></span>
         </div>
       </div>
       <div id="live"><b id="pace"></b><span id="call"></span></div>
@@ -196,7 +206,11 @@
       </section>
       <dialog id="options" aria-labelledby="options-title">
         <h2 id="options-title">Practice assists</h2>
-        <p>Changes apply to the next ball, including retries.</p>
+        <label class="row marker"
+          >Hold mouse to charge<input id="charge-mode" type="checkbox" checked
+        /></label>
+        <p>Turn off for click-to-swing at the dial’s fixed power.</p>
+        <p>The assists below apply to the next ball, including retries.</p>
         <label class="row marker">Swing timing ring<input id="ring" type="checkbox" checked /></label>
         <label class="row marker">Bounce marker<input id="marker" type="checkbox" /></label>
         <label class="row marker">Line up automatically<input id="lateral" type="checkbox" /></label>
@@ -225,11 +239,18 @@
           drive, sideways for a square shot, or behind the batter for a glance, late cut or scoop. Straight is
           up in High and Shoulder, down in TV. Footwork and the delivery determine the stroke.
         </p>
-        <h3>3. Time your swing</h3>
+        <h3>3. Set your power</h3>
         <p>
-          Release the dial or click the pitch as the ring closes. You get one swing. Replay defaults to Side-on.
-          Choose Contact to freeze a hit or Closest to see where you missed. A cyan ghost shows a reference
-          shot when one is available.
+          Hold the left mouse button on the pitch to charge while aiming. A tap plays softly. Hold for 0.3
+          seconds for 50%, 0.6 for 80%, or 0.9 for full power. A red meter means you’ve held too long and lose
+          accuracy. For fixed power, turn off Hold mouse to charge in Assists. The right dial always uses the
+          slider or Q/E.
+        </p>
+        <h3>4. Time your swing</h3>
+        <p>
+          Release the mouse or dial as the timing ring closes. In fixed mode, click the pitch instead. You get
+          one swing. Replay defaults to Side-on. Choose Contact to freeze a hit or Closest to see where you
+          missed. A cyan ghost shows a reference shot when one is available.
         </p>
         <button id="done">Got it</button>
       </dialog>

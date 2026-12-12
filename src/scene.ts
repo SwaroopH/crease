@@ -166,7 +166,7 @@ export class Lane {
       this.aimOrigin.y = ((1 - origin.y) * innerHeight) / 2
       this.bearing.style.left = `${this.aimOrigin.x}px`
       this.bearing.style.top = `${this.aimOrigin.y}px`
-      this.bearing.style.transform = `translate(-50%,-50%) rotate(${cameraAngle(p.aim, this.handedness)}rad)`
+      this.bearing.style.setProperty('--angle', `${cameraAngle(p.aim, this.handedness)}rad`)
     }
     const remaining = p.cueRemaining
     this.cue.hidden = !(

@@ -6,6 +6,7 @@ export function coach(p: Practice) {
     return p.quality === 'Bowled'
       ? 'That ball was on the stumps. Try a straight swing.'
       : 'You left it safely. Repeat to try a shot.'
+  if (p.overcharge > 0.1) return 'Overcharged. Start holding later and release as the timing ring closes.'
   if (!p.offset || Math.abs(p.timing) >= 1000 * p.goodTiming)
     return p.timing < 0
       ? 'Too early. Wait a little longer before swinging.'
@@ -45,7 +46,7 @@ export function reference(p: Practice) {
       const aligned = Math.asin(lateral)
       const behind = wrapAngle(Math.PI - Math.asin(lateral / rearReach))
       for (const aim of [p.aim, aligned, behind]) {
-        const trial = replay(p, [{ at: 0, step, move, aim }])
+        const trial = replay(p, [{ at: 0, step, move, aim, power: p.power }])
         trial.advance(0.5)
         trial.input({ at: trial.ideal, swing: true })
         trial.advance(4)

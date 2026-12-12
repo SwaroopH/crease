@@ -1,8 +1,19 @@
-import { cameraAngle, type Action } from './simulation.ts'
+import { cameraAngle, clamp, defaultPower, type Action } from './simulation.ts'
+import { settings } from './settings.ts'
 
 export function pointerAim(dx: number, dy: number, handedness: number, previous: number) {
   if (Math.hypot(dx, dy) < 6) return previous
   return cameraAngle(Math.atan2(dx, -dy), handedness)
+}
+
+// Real milliseconds, even with slow deliveries. The curve gives 50% at
+// 300 ms and 80% at 600 ms, with finer control approaching the peak.
+export function chargeAt(ms: number) {
+  const t = clamp(ms / 900, 0, 1)
+  return {
+    power: Math.round(10 + 135 * t - 45 * t * t),
+    overcharge: clamp((ms - 900) / 600, 0, 1),
+  }
 }
 
 export function controls(
@@ -10,10 +21,64 @@ export function controls(
   send: (input: Omit<Action, 'at'>, time: number) => void,
   next: () => void,
   lane: { aimOrigin: { x: number; y: number }; handedness: number },
+  canSwing: () => boolean,
 ) {
   const keys = new Set<string>()
   const stick = document.querySelector<HTMLElement>('#feet')!
   const dial = document.querySelector<SVGSVGElement>('#field')!
+  const power = document.querySelector<HTMLInputElement>('#power')!
+  const powerValue = document.querySelector<HTMLOutputElement>('#power-value')!
+  const chargeMode = document.querySelector<HTMLInputElement>('#charge-mode')!
+  const meter = document.querySelector<HTMLElement>('#charge')!
+  let hold: { id: number; start: number } | undefined
+  chargeMode.checked = settings.flag('chargeMode', true)
+  function showMode() {
+    const label = chargeMode.checked ? 'Dial power' : 'Power'
+    document.querySelector('#power-label')!.textContent = label
+    document.querySelector('#swing-hint')!.textContent = chargeMode.checked
+      ? 'Hold & release'
+      : 'Click to swing'
+    document.querySelector('#power-hint')!.textContent = label
+  }
+  showMode()
+  chargeMode.onchange = () => {
+    cancelCharge()
+    settings.save({ chargeMode: chargeMode.checked })
+    showMode()
+  }
+  function cancelCharge() {
+    if (!hold) return
+    const { id } = hold
+    hold = undefined
+    meter.hidden = true
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+  }
+  function updateCharge(now: number) {
+    if (!hold) return
+    if (!canSwing()) return cancelCharge()
+    const { power, overcharge } = chargeAt(now - hold.start)
+    meter.hidden = false
+    meter.style.setProperty('--fill', `${power}%`)
+    meter.style.setProperty(
+      '--charge-color',
+      overcharge ? '#ff6256' : power >= 75 ? '#ffda54' : 'var(--lime)',
+    )
+    meter.textContent = overcharge ? 'Overcharged' : `${power}%`
+  }
+  power.value = String(settings.integer('power', 0, 100, defaultPower))
+  function showPower() {
+    const percent = `${power.value}%`
+    power.style.setProperty('--fill', percent)
+    power.setAttribute('aria-valuetext', percent)
+    powerValue.value = percent
+  }
+  showPower()
+  function changePower(time: number) {
+    showPower()
+    settings.save({ power: +power.value })
+    send({ power: +power.value }, time)
+  }
+  power.oninput = (e) => changePower(e.timeStamp)
   const paused = () => !!document.querySelector('dialog[open]')
   let footId: number | undefined, batId: number | undefined
   let move = 0,
@@ -28,6 +93,20 @@ export function controls(
   }
   function keyboard(e: KeyboardEvent) {
     if (e.type === 'keydown' && (paused() || e.target instanceof HTMLSelectElement)) return
+    if (e.type === 'keydown' && (e.code === 'KeyQ' || e.code === 'KeyE')) {
+      if (
+        power.disabled ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        (e.target instanceof HTMLInputElement && e.target.type === 'number')
+      )
+        return
+      e.preventDefault()
+      power.value = String(+power.value + (e.code === 'KeyE' ? +power.step : -power.step))
+      changePower(e.timeStamp)
+      return
+    }
     if (e.code === 'Space') {
       e.preventDefault()
       if (e.type === 'keydown' && !e.repeat) next()
@@ -40,15 +119,30 @@ export function controls(
   }
   window.addEventListener('keydown', keyboard)
   window.addEventListener('keyup', keyboard)
-  const point = (e: PointerEvent, swing: boolean) => {
+  const point = (e: PointerEvent, swing = false, charge?: ReturnType<typeof chargeAt>) => {
     if (e.pointerType !== 'mouse' || paused() || footId !== undefined || batId !== undefined) return
     const { x, y } = lane.aimOrigin
     angle = pointerAim(e.clientX - x, e.clientY - y, lane.handedness, angle)
-    send({ aim: angle, swing }, e.timeStamp)
+    send({ aim: angle, swing, ...charge }, e.timeStamp)
   }
-  canvas.onpointermove = (e) => point(e, false)
+  canvas.onpointermove = (e) => point(e)
   canvas.onpointerdown = (e) => {
-    if (e.button === 0) point(e, true)
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !canSwing()) return
+    if (footId !== undefined || batId !== undefined || hold) return
+    if (!chargeMode.checked) return point(e, true)
+    canvas.setPointerCapture(e.pointerId)
+    hold = { id: e.pointerId, start: e.timeStamp }
+    point(e)
+    updateCharge(e.timeStamp)
+  }
+  canvas.onpointerup = (e) => {
+    if (hold?.id !== e.pointerId) return
+    const charge = chargeAt(e.timeStamp - hold.start)
+    cancelCharge()
+    if (e.button === 0 && canSwing()) point(e, true, charge)
+  }
+  canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+    if (hold?.id === e.pointerId) cancelCharge()
   }
   const feet = (e: PointerEvent) => {
     if (footId !== e.pointerId) return
@@ -63,7 +157,7 @@ export function controls(
   let previousMove = 0,
     previousStep = 0
   stick.onpointerdown = (e) => {
-    if (footId !== undefined || e.button !== 0) return
+    if (hold || footId !== undefined || e.button !== 0) return
     previousMove = move
     previousStep = step
     footId = e.pointerId
@@ -93,7 +187,7 @@ export function controls(
     send({ aim: angle }, e.timeStamp)
   }
   dial.onpointerdown = (e) => {
-    if (batId !== undefined || e.button !== 0) return
+    if (hold || batId !== undefined || e.button !== 0) return
     batId = e.pointerId
     dial.setPointerCapture(batId)
     target(e)
@@ -108,14 +202,18 @@ export function controls(
   dial.onlostpointercapture = dial.onpointercancel = (e) => {
     if (e.pointerId === batId) batId = undefined
   }
+  document.addEventListener('visibilitychange', cancelCharge)
   window.addEventListener('blur', () => {
+    cancelCharge()
     footId = batId = undefined
     keys.clear()
     footwork(0, 0, performance.now())
   })
   return {
-    held: () => ({ move, step, aim: angle }),
+    updateCharge,
+    held: () => ({ move, step, aim: angle, power: +power.value }),
     reset() {
+      cancelCharge()
       footId = batId = undefined
       if (!keys.size) footwork(0, 0, performance.now())
     },

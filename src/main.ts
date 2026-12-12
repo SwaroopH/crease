@@ -72,6 +72,7 @@ function run() {
     },
     () => start(false),
     lane,
+    () => game.phase === 'bowling' && !Number.isFinite(game.swing) && !document.hidden && !ui.paused,
   )
 
   function start(repeat: boolean) {
@@ -107,6 +108,7 @@ function run() {
     const flight = game.flight,
       quality = game.quality
     if (pausedAt === undefined) game.advance(clock(now))
+    input.updateCharge(now)
     if (flight < game.path.bounce && game.flight >= game.path.bounce) ui.sound(175)
     if (!quality && game.hit) ui.sound(550)
     if (!quality && game.quality === 'Bowled') ui.sound(940)

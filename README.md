@@ -19,15 +19,17 @@ Open the local URL printed in the terminal. No backend, account or API keys are 
 
 Keep the defaults: **90 km/h, Middle, Good**. Select **Bowl ball** or press **Space**. Leave your feet neutral, aim straight and swing when the green ring closes around the ball. The ring marks when to start swinging, not when the bat meets the ball. Its timing changes with your stance.
 
-- **Keyboard and mouse:** Hold **W/S** for front/back foot and **A/D** to move across the crease. Move the pointer anywhere around the white dot on the batter to aim through 360°, then left-click to swing. Distance from the dot does not set power.
+- **Keyboard and mouse:** Hold **W/S** for front/back foot and **A/D** to move across the crease. Hold the left mouse button on the pitch to charge. Keep aiming through 360° around the batter’s white dot, then **release** as the timing ring around the ball closes.
+- **Charge meter:** Tap for a soft shot, or hold for **0.3 s** (50%), **0.6 s** (80%) or **0.9 s** (100%). The meter around the batter changes from green to yellow, then red if you hold past full power. Overcharging narrows the timing window and pulls the shot toward leg. The hold uses real time even with slow deliveries.
 - **Mouse or touch pads:** Drag the left pad to plant a stance. Release to keep it, drag again to adjust, or tap the center to reset. Drag in any direction from the center of the right dial and release to swing. With two thumbs, you can still change your footwork while aiming.
+- **Fixed power:** The right dial always uses the slider or **Q/E** (5% steps). Turn off **Assists → Hold mouse to charge** to use that same power when clicking the pitch. In this mode the swing starts on press. **65%** is the standard shot. Ease off for a shorter follow-through, lower flight and more forgiving timing. Hit harder for extra pace and loft.
 - **Camera:** In High and Shoulder, aim up for straight, right for point, left for square leg and down for shots behind the keeper. TV turns the field 180°, so straight is down and behind the keeper is up.
 
 You get one swing per ball. Only the timing ring is enabled by default. **Assists** lets you independently switch on a bounce marker, automatic lateral positioning, automatic front/back foot selection, a wider timing window and 65% delivery speed. Changes apply to the next attempt.
 
-Crease saves delivery settings, spell progress, assists, sound, live and replay cameras, and the ghost toggle in this browser’s local storage. Refreshing returns you to the ready screen. If storage is blocked, your settings last only for the current session.
+Crease saves the mouse control mode, fixed power, delivery settings, spell progress, assists, sound, live and replay cameras, and the ghost toggle in this browser’s local storage. Refreshing returns you to the ready screen. If storage is blocked, your settings last only for the current session.
 
-Start your step before the ring closes. The batter taps the bat during the run-up, shifts weight forward and lifts the bat as the delivery approaches. Your click or dial release starts the downswing. Clicking mid-step commits you to the reach you have at that instant. The raised foot lands, but you lose power and control. The wider timing assist adjusts the backlift without making the bat wider.
+Start your step before the ring closes. The batter taps the bat during the run-up, shifts weight forward and lifts the bat as the delivery approaches. Swinging mid-step commits you to the reach you have at that instant. The raised foot lands, but you lose power and control. The wider timing assist adjusts the backlift without making the bat wider.
 
 ## Practice drills
 
@@ -41,6 +43,7 @@ Open **Delivery** on smaller screens. **Custom** lets you pick the bowling arm, 
 - **Find the edge:** At **90 km/h / Middle / Good**, keep your feet neutral and aim straight. Compare an on-time drive at 0 cm with one at +8 cm using **Fine-tune line & length**. The second should catch the edge and deflect. At +11 cm it should miss the bat.
 - **Avoid the toe:** Try **Middle / Full** with neutral feet, then repeat with an early front-foot step. Compare how low the ball meets the blade and how quickly it comes off.
 - **Read a spell:** Choose **Bowler spells** and face express pace, left-arm swing, a seam bowler or a leg-spinner.
+- **Compare power:** Play straight at 30%, 65% and 100% using **Repeat ball**. Compare the exit speeds in the shot reports and watch the follow-through in replay. A clean drive can beat a harder shot off the edge.
 
 **Repeat ball** bowls the same delivery with fresh batting input, even if you changed the editor. **Next ball** uses the current custom settings or advances the bowler's spell.
 
